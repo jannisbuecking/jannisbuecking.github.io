@@ -4,7 +4,7 @@ import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, CLINICAL_SCROLL_L
 import { createClinicalTextures } from './previews/clinical-textures.js?v=five-clinical';
 import { captureRNAScene } from './clinical-snapshot.js?v=monitor-fit';
 import { experiences } from './previews/clinical-data.js?v=five-clinical';
-import { createDeskPhone } from './desk-phone.js?v=responsive-scroll';
+import { createDeskPhone } from './desk-phone.js?v=calendar-fallback';
 
 const section = document.getElementById('clinical');
 const projects = document.getElementById('projects');
