@@ -33,6 +33,7 @@ export function createDeskPhone(host) {
   }).catch(() => {
     host.querySelector('.phone-calendar-message').textContent = 'View my contributions on GitHub.';
     host.querySelector('.phone-contribution-total').textContent = 'GitHub';
+    host.querySelector('.phone-contribution-updated').textContent = 'Calendar unavailable';
     calendar.setAttribute('aria-label', 'Contribution calendar unavailable. Use the GitHub link to view activity.');
   });
   function hide() {

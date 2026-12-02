@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three/three.module.js';
 import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, PHONE_STOP } from '../previews/clinical-room-model.js';
 import { phoneTransform } from '../phone-geometry.js';
 import { contributionCalendarLayout } from '../contribution-data.js';
+import { createDeskPhone } from '../desk-phone.js';
 
 test('calendar month labels skip cramped partial months and never overlap week columns', () => {
   const makeDays = (start, count) => Array.from({ length: count }, (_, index) => ({ date: new Date(Date.parse(`${start}T00:00:00Z`) + index * 86400000).toISOString().slice(0, 10) }));
@@ -19,6 +20,23 @@ test('calendar month labels skip cramped partial months and never overlap week c
       if (index) assert.ok(month.column >= months[index - 1].column + months[index - 1].span);
     });
   }
+});
+
+test('the activity widget reports an unavailable calendar when its request fails', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('Network unavailable'); });
+  const attributes = new Map();
+  const elements = new Map([
+    ['.desk-phone', {}],
+    ['.phone-calendar', { setAttribute: (name, value) => attributes.set(name, value) }],
+    ['.phone-calendar-message', { textContent: 'See my activity on GitHub.' }],
+    ['.phone-contribution-total', { textContent: 'A year of building' }],
+    ['.phone-contribution-updated', { textContent: 'Updated daily' }],
+  ]);
+  createDeskPhone({ querySelector: selector => elements.get(selector) });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(elements.get('.phone-contribution-updated').textContent, 'Calendar unavailable');
+  assert.equal(elements.get('.phone-calendar-message').textContent, 'View my contributions on GitHub.');
+  assert.match(attributes.get('aria-label'), /calendar unavailable/i);
 });
 
 test('the iPhone rests inside the existing desk and stays fixed while clipboard pages turn', () => {
