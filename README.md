@@ -149,8 +149,8 @@ description panel. The same source text remains available to screen readers
 and in the automatic static fallback. Reading labels use 2048 × 3072 textures
 and up to the display’s native 3× pixel density. Phones up to 760 CSS pixels wide
 use native density, capped at 3×, from the opening view through the camera tilt
-and reading sequence. Desktop keeps its lighter opening buffer and becomes
-sharper after the first reading settles. Neither changes framebuffer resolution
+and reading sequence. Desktop uses native density up to 2× from the opening,
+with up to 3× after the first reading settles. Neither changes framebuffer resolution
 during the first camera tilt. Label preparation pauses during camera motion and when offscreen.
 The opening prepares just the first sharp label. In the side view, up to three
 reading textures are prepared and uploaded ahead of time during idle periods,
