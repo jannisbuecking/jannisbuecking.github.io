@@ -193,7 +193,7 @@ export function createCentrifuge(colors, textureFactory = () => null) {
     tubeGroups.push(tube);
     const capMaterial = researchCap;
     const liquidMaterial = researchLiquid;
-    // Every tube has the same cap, filling, and suspended particles.
+    // Every tube has the same cap and filling; only the Projects tube contains particles.
     mount(tube, new THREE.CylinderGeometry(.48, .48, 2.5, 48, 1, true), plastic, 0, .25, 0, "tube-wall");
     mount(tube, new THREE.CylinderGeometry(.49, .49, .32, 48, 1, true), standard({ color: colors.metal, roughness: .32, metalness: 0, transparent: true, opacity: .7, depthWrite: false }), 0, 1.35, 0, "tube-neck");
     mount(tube, new THREE.CylinderGeometry(.48, .055, .7, 48, 1, true), plastic, 0, -1.35, 0, "conical-tip");
@@ -221,12 +221,13 @@ export function createCentrifuge(colors, textureFactory = () => null) {
     top.rotation.x = -Math.PI / 2;
     const bevel = mount(cap, new THREE.TorusGeometry(.57, .035, 12, 64), capMaterial, 0, CAP_TOP + .003, 0, 'cap-bevel');
     bevel.rotation.x = -Math.PI / 2; bevel.visible = false; capBevels.push(bevel);
-    {
+    if (slot === SAMPLE_SLOT) {
       // Flat green circles match the projected circles used by the RNA renderer.
-      const particleMaterial = new THREE.MeshBasicMaterial({ color: colors.accent, toneMapped: false, transparent: true });
+      const particleMaterial = new THREE.MeshBasicMaterial({ color: colors.accent, toneMapped: false, transparent: true, opacity: 0 });
       materials.push(particleMaterial);
       const particles = new THREE.InstancedMesh(new THREE.SphereGeometry(SAMPLE_PARTICLE_RADIUS, 12, 8), particleMaterial, 100);
       particles.name = "sample-particles";
+      particles.visible = false;
       const matrix = new THREE.Matrix4();
       for (let n = 0; n < 100; n++) {
         const point = sampleParticle(n);
@@ -274,13 +275,16 @@ export function createCentrifuge(colors, textureFactory = () => null) {
     cap.position.set(smooth((amount - .3) / .7) * 1.4, amount * 1.6, 0);
     cap.rotation.y = amount * Math.PI * .8;
   }
-  function immerseSample(cameraY, molecularAmount) {
+  function immerseSample(cameraY, molecularAmount, dive) {
     const sample = tubeGroups[SAMPLE_SLOT];
     // The surface loses its reflection continuously as the lens enters the liquid.
     sample.getObjectByName("liquid-surface").material.opacity = .18 * smooth((cameraY + .56) / .18);
     // Keep the source circles solid until their exact projected copies cover them.
     // Reshaping starts after this transfer, avoiding dimming or duplicate trails.
-    sample.getObjectByName("sample-particles").material.opacity = molecularAmount < 1 ? 1 : 0;
+    const particles = sample.getObjectByName("sample-particles");
+    // Reveal the particles during the dive, before the molecular handoff begins.
+    particles.material.opacity = molecularAmount < 1 ? smooth((dive - .12) / .55) : 0;
+    particles.visible = particles.material.opacity > 0;
   }
   function releaseLabelTexture(texture) {
     if (!textures.delete(texture)) return;

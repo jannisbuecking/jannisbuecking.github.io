@@ -1,7 +1,7 @@
 import * as THREE from "./vendor/three/three.module.js";
 import "./projects.js?v=green-particles";
 import { createResearchBench, isPortraitBench, researchOverviewHeight } from "./research-bench.js?v=bench-bedside";
-import { createCentrifuge, inspectionPose, molecularPose, sampleParticle, SAMPLE_PARTICLE_RADIUS, createOpeningSpin, OPENING_END, EXPERIENCE_SLOTS, SAMPLE_SLOT, SLOT_RADIUS, RESEARCH_STOPS } from "./research-model.js?v=portrait-bench";
+import { createCentrifuge, inspectionPose, molecularPose, sampleParticle, SAMPLE_PARTICLE_RADIUS, createOpeningSpin, OPENING_END, EXPERIENCE_SLOTS, SAMPLE_SLOT, SLOT_RADIUS, RESEARCH_STOPS } from "./research-model.js?v=sample-only";
 
 (() => {
   const section = document.getElementById("research");
@@ -358,7 +358,7 @@ import { createCentrifuge, inspectionPose, molecularPose, sampleParticle, SAMPLE
     }
     syncBridge(pose, origins);
     // The projected particles take over at the same locations as these 3D particles.
-    model.immerseSample(camera.position.y, molecularPose(pose.progress).particles);
+    model.immerseSample(camera.position.y, molecularPose(pose.progress).particles, dive);
     let nearest = 0, front = -Infinity;
     for (let index = 0; index < articles.length; index++) {
       const depth = Math.cos(angle + EXPERIENCE_SLOTS[index] * Math.PI / 3);

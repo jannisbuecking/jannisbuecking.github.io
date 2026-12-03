@@ -165,7 +165,8 @@ The overhead view uses solid, unlettered caps.
 After the fifth research/education label, the camera pulls back and returns overhead before the rotor
 indexes to the project sample. Tube six, labeled **Projects**, opens: only its
 cap lifts and moves aside. All six tubes use the same green cap, translucent
-liquid filling, and cloud of 100 green particles suspended inside the liquid.
+liquid filling. The first five tubes contain no particles; tube six reveals its
+100 suspended green particles only as the camera dives into the liquid.
 There is no pellet. The camera centers over the opening and descends through
 the lightly tinted liquid surface, whose reflection softens continuously as
 the lens enters. The suspended particles are projected

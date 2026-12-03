@@ -109,7 +109,9 @@ test("research, education, and projects follow the requested six-tube sequence",
         assert.equal(tube.getObjectByName(name).material, next.getObjectByName(name).material, "all six tubes share the same cap and filling materials");
         assert.ok(tube.getObjectByName(name).visible);
       }
-      assert.equal(tube.getObjectByName("sample-particles").count, 100);
+      const particles = tube.getObjectByName("sample-particles");
+      if (index === SAMPLE_SLOT) { assert.equal(particles.count, 100); assert.equal(particles.visible, false); }
+      else assert.equal(particles, undefined);
       assert.equal(tube.getObjectByName("cap-rib").count, 32, "instancing preserves all cap ridges");
       assert.equal(tube.getObjectByName("sample-pellet"), undefined);
     }
@@ -323,8 +325,17 @@ test("the camera returns overhead before tube six opens and the molecular handof
     assert.equal(inspectionPose(.94).handoff, 0);
     assert.equal(inspectionPose(1).handoff, 1);
     assert.equal(inspectionPose(1).phase, "ribosome");
+    const particles = sample.getObjectByName("sample-particles");
+    for (const progress of [0, ...RESEARCH_STOPS, .68, .74, .8, .85, .9, .907, .92, .97, .9, .85, .8, .5376]) {
+      const pose = inspectionPose(progress), transfer = molecularPose(progress).particles;
+      model.immerseSample(1, transfer, pose.dive);
+      if (progress <= .8 || transfer === 1) assert.equal(particles.visible, false);
+      else if (progress >= .9) assert.equal(particles.material.opacity, 1);
+      else assert.ok(particles.visible && particles.material.opacity > 0 && particles.material.opacity < 1);
+    }
     for (const amount of [.85, .94, .96, 1, .85]) {
       model.openSample(amount);
+      model.immerseSample(1, 0, 1);
       model.assembly.updateMatrixWorld(true);
       for (let index = 0; index < 100; index++) {
         const local = sampleParticle(index), point = sample.localToWorld(new THREE.Vector3(local.x, local.y, local.z));
@@ -335,16 +346,18 @@ test("the camera returns overhead before tube six opens and the molecular handof
     }
     const surface = sample.getObjectByName("liquid-surface");
     for (const cameraY of [1, -.45, -.56, -.62, -.45, 1]) {
-      model.immerseSample(cameraY, .4);
+      model.immerseSample(cameraY, .4, 1);
       assert.ok(surface.material.opacity >= 0 && surface.material.opacity <= .18);
       if (cameraY <= -.56) assert.equal(surface.material.opacity, 0, "no surface obstructs the immersed view");
       assert.equal(sample.getObjectByName("sample-particles").material.opacity, 1, "source circles stay solid during the matched handoff");
       assert.equal(model.tubeGroups[0].getObjectByName("liquid-surface").material.opacity, .18);
-      assert.equal(model.tubeGroups[0].getObjectByName("sample-particles").material.opacity, 1);
+      assert.equal(model.tubeGroups[0].getObjectByName("sample-particles"), undefined);
     }
-    model.immerseSample(-.62, 1);
+    model.immerseSample(-.62, 1, 1);
     assert.equal(sample.getObjectByName("sample-particles").material.opacity, 0);
-    model.immerseSample(1, 0);
+    model.immerseSample(1, 0, 1);
     assert.equal(sample.getObjectByName("sample-particles").material.opacity, 1, "reverse scrolling restores the source particles");
+    model.immerseSample(1, 0, 0);
+    assert.equal(sample.getObjectByName("sample-particles").visible, false, "reverse scrolling out of the dive conceals particles again");
   } finally { model.dispose(); }
 });
