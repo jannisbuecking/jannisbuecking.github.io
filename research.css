@@ -4,7 +4,7 @@
 .research-intro h1 { margin: 0; font-size: clamp(1.85rem, 3vw, 2.75rem); font-weight: 650; line-height: 1.15; letter-spacing: -.045em; }
 .research-intro p { margin: 7px 0 0; color: var(--muted); font-size: clamp(.875rem, 1.25vw, 1rem); line-height: 1.45; }
 .research-experience:not(.is-enhanced) .research-scene { width: min(100% - 3rem, 69rem); margin-inline: auto; }
-.research-heading { opacity: 0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; padding-top: 1.5rem; }
+.research-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; padding-top: 1.5rem; }
 .research-heading h2 { margin: 0; line-height: 1.2; font-size: clamp(1.6rem, 3vw, 2rem); font-weight: 600; letter-spacing: -.035em; }
 .research-stage { position: relative; }
 .research-visual { display: none; }
@@ -19,9 +19,15 @@
 .research-scroll-cue { color: var(--muted); font-size: .7rem; }
 .research-size-reference { position: absolute; top: 0; width: 0; height: 100vh; height: 100svh; visibility: hidden; pointer-events: none; contain: strict; }
 
+/* Keep the first viewport stable while the animation modules initialize. */
+.research-starting .research-experience:not(.is-enhanced) .research-scene { width: 100%; min-height: 100vh; min-height: 100svh; }
+.research-starting .research-heading, .research-starting .research-tubes { visibility: hidden; }
+.research-starting .research-experience:not(.is-enhanced) .research-tubes { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.research-starting .research-scene::after { content: "Loading the centrifuge…"; position: absolute; top: 50%; left: 0; right: 0; text-align: center; color: var(--muted); font-size: .8rem; pointer-events: none; }
+
 .research-experience.is-enhanced .research-scene { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; background: var(--background); }
 .research-experience.is-enhanced .research-intro { position: absolute; top: 0; left: 0; right: 0; z-index: 6; pointer-events: none; }
-.research-experience.is-enhanced .research-heading { position: relative; z-index: 5; margin-bottom: 0; padding-inline: var(--scene-gutter); }
+.research-experience.is-enhanced .research-heading { opacity: 0; position: relative; z-index: 5; margin-bottom: 0; padding-inline: var(--scene-gutter); }
 .research-experience.is-enhanced .research-stage { position: absolute; top: var(--research-stage-top); bottom: 76px; width: 100%; isolation: isolate; overflow: clip; }
 .research-experience.is-enhanced .research-visual { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
 .research-visual canvas { display: block; width: 100%; height: 100%; }

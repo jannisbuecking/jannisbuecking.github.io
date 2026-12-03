@@ -132,6 +132,9 @@ placement is retained. The tools share the uninterrupted page background, with
 no broad shadow patches. The opening title reads “Jannis Buecking” and “Bridging
 the gap between bench and bedside.” It fades as the camera lowers, with mobile
 camera framing reserving room for both lines without moving the tools.
+Before the 3D modules load, the opening reserves the full viewport and shows
+the title with a short loading cue. The static research cards only appear if
+animation is disabled, unavailable, or initialization times out.
 The opening rotor spins clockwise at 3 radians per second (about one revolution
 every 2.1 seconds). The first scroll applies constant deceleration, finishing at
 the next equivalent 60° arrangement without reversing or accelerating. All six
@@ -241,8 +244,8 @@ desk edge or passes through the board. Subtle outlines and shadows keep its blan
 back visible. The stationary reading camera frames both the active page and rear
 stack, with larger document text for readability. The ceiling fixture sits over
 the examination area, clear of these sight lines. The complete turn is reversible
-and leaves the next record unobstructed. The clipboard passage requires 25%
-less scrolling; the room entrance and phone approach retain their original
+and leaves the next record unobstructed. The clipboard passage requires twice
+as much scroll distance as its previous setting; the room entrance and phone approach retain their original
 physical scroll distances. Deep links and resizing use the same reversible mapping.
 Each clinical record holds for 550 ms before continuing to the next page, even
 when a fast swipe crosses several records. The animation follows the latest

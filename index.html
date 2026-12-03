@@ -6,15 +6,22 @@
     <meta name="description" content="Jannis Buecking — medical student at Heidelberg University. Neurogenetics research, public projects, clinical experience, and education.">
     <meta name="color-scheme" content="light dark">
     <title>Jannis Buecking</title>
-    <noscript><style>.research-experience .research-heading { opacity: 1; }</style></noscript>
+    <script>
+      // Reserve the opening view before the 3D modules download. Fall back to
+      // the readable content if loading fails or takes unusually long.
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.documentElement.classList.add('research-starting');
+        setTimeout(() => document.documentElement.classList.remove('research-starting'), 8000);
+      }
+    </script>
     <link rel="stylesheet" href="styles.css?v=phone-ending">
     <link rel="stylesheet" href="projects.css?v=clean-scenes">
-    <link rel="stylesheet" href="research.css?v=bench-bedside">
+    <link rel="stylesheet" href="research.css?v=opening-load">
     <link rel="stylesheet" href="clinical.css?v=green-particles">
     <link rel="stylesheet" href="desk-phone.css?v=responsive-scroll">
     <script type="module" src="projects.js?v=green-particles"></script>
-    <script type="module" src="research.js?v=desktop-retina"></script>
-    <script type="module" src="clinical.js?v=page-pauses"></script>
+    <script type="module" src="research.js?v=opening-load" onerror="document.documentElement.classList.remove('research-starting')"></script>
+    <script type="module" src="clinical.js?v=slower-clipboard"></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>

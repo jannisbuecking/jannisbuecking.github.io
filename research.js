@@ -46,6 +46,9 @@ import { createCentrifuge, inspectionPose, molecularPose, sampleParticle, SAMPLE
   const spin = createOpeningSpin();
   let spinState = spin.snapshot(), hasOpened = false;
   const smooth = value => { const t = clamp(value); return t * t * (3 - 2 * t); };
+  const finishStartup = () => {
+    if (document.documentElement.classList.contains("research-starting")) document.documentElement.classList.remove("research-starting");
+  };
 
   function palette() {
     const style = getComputedStyle(document.documentElement);
@@ -231,14 +234,14 @@ import { createCentrifuge, inspectionPose, molecularPose, sampleParticle, SAMPLE
     reset();
     width = section.clientWidth;
     stableHeight = sizeReference.getBoundingClientRect().height;
-    if (motion.matches || unavailable) { heading.style.opacity = "1"; return; }
+    if (motion.matches || unavailable) { finishStartup(); heading.style.opacity = "1"; return; }
     // Measure the title at the full animated scene width, rather than the
     // narrower static fallback where its name and tagline may wrap differently.
     section.classList.add("is-enhanced");
     const headingHeight = Math.max(heading.getBoundingClientRect().height, intro.getBoundingClientRect().height) + 24;
     overviewInset = width <= 760 ? intro.getBoundingClientRect().height + 12 : 0;
     const stageHeight = stableHeight - (width <= 760 ? 12 : headingHeight) - 76;
-    if (width < 260 || stageHeight < 440 || !initializeRenderer()) { section.classList.remove("is-enhanced"); heading.style.opacity = "1"; return; }
+    if (width < 260 || stageHeight < 440 || !initializeRenderer()) { section.classList.remove("is-enhanced"); finishStartup(); heading.style.opacity = "1"; return; }
     enabled = true;
     linked = Boolean(projects?.classList.contains("is-enhanced"));
     section.classList.toggle("has-project-transition", linked);
@@ -364,6 +367,7 @@ import { createCentrifuge, inspectionPose, molecularPose, sampleParticle, SAMPLE
     if (pose.progress < .56) anticipateLabels(pose.progress < RESEARCH_STOPS[0] ? 0 : nearest);
     // Tube transforms remain fixed. Only the Projects cap lifts off its tube.
     renderer.render(world, camera);
+    finishStartup();
     renderer.domElement.style.opacity = "1";
     heading.style.opacity = (smooth((pose.progress - .1792) / .0224) * (1 - molecules)).toFixed(4);
     intro.style.opacity = (1 - smooth((pose.progress - .015) / .1)).toFixed(4);
@@ -396,7 +400,7 @@ import { createCentrifuge, inspectionPose, molecularPose, sampleParticle, SAMPLE
     lastTime = time;
     const bounds = scene.getBoundingClientRect();
     const visible = bounds.bottom > 0 && bounds.top < window.innerHeight && !document.hidden;
-    if (!visible) { spinState = spin.align(); current = target; ready = false; syncBridge(inspectionPose(linked ? target : target * .56)); return; }
+    if (!visible) { finishStartup(); spinState = spin.align(); current = target; ready = false; syncBridge(inspectionPose(linked ? target : target * .56)); return; }
     if (!hasOpened && target > .001) spinState = spin.align();
     hasOpened = true;
     spinState = spin.update(dt / 1000, target);

@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import './projects.js?v=green-particles';
-import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, PHONE_STOP, clinicalScrollOffset, clinicalScrollProgress, smooth, createClinicalPlayback } from './previews/clinical-room-model.js?v=page-pauses';
+import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, PHONE_STOP, clinicalScrollOffset, clinicalScrollProgress, smooth, createClinicalPlayback } from './previews/clinical-room-model.js?v=slower-clipboard';
 import { createClinicalTextures } from './previews/clinical-textures.js?v=five-clinical';
 import { captureRNAScene } from './clinical-snapshot.js?v=monitor-fit';
 import { experiences } from './previews/clinical-data.js?v=five-clinical';

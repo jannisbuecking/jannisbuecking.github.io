@@ -37,14 +37,14 @@ test('reversing a swipe releases a pause and a reset clears pending playback', (
   assert.ok(playback.advance(current, 1, time + 32, 16).progress > stop);
 });
 
-test('clipboard scrolling takes 25 percent less distance without speeding up the room or phone', () => {
+test('clipboard scrolling takes twice the previous distance while the room and phone retain their pace', () => {
   const distance = progress => clinicalScrollOffset(progress) * CLINICAL_SCROLL_LENGTH;
   for (let progress = 0; progress <= 1; progress += .001) {
     assert.ok(Math.abs(clinicalScrollProgress(clinicalScrollOffset(progress)) - progress) < 1e-12, 'scroll positions and deep links round-trip without jumps');
   }
   for (let index = 1; index < READING_STOPS.length; index++) {
     const from = READING_STOPS[index - 1] * CLINICAL_FRACTION, to = READING_STOPS[index] * CLINICAL_FRACTION;
-    assert.ok(Math.abs((distance(to) - distance(from)) / (to - from) - .75) < 1e-12);
+    assert.ok(Math.abs((distance(to) - distance(from)) / (to - from) - 1.5) < 1e-12);
   }
   assert.ok(Math.abs((distance(.3) - distance(.1)) / .2 - 1) < 1e-12);
   assert.ok(Math.abs((distance(.99) - distance(.8)) / .19 - 1) < 1e-12);
