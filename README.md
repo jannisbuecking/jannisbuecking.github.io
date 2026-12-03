@@ -246,10 +246,12 @@ back visible. The stationary reading camera frames both the active page and rear
 stack, with larger document text for readability. The ceiling fixture sits over
 the examination area, clear of these sight lines. The complete turn is reversible
 and leaves the next record unobstructed. The clipboard passage requires twice
-as much scroll distance as its previous setting; the room entrance and phone approach retain their original
-physical scroll distances. Deep links and resizing use the same reversible mapping.
+as much scroll distance as its earlier setting; the phone approach uses 50%
+more scroll distance than before. The room entrance retains its original pace.
+Deep links and resizing use the same reversible mapping.
 Each clinical record holds for 550 ms before continuing to the next page, even
-when a fast swipe crosses several records. The animation follows the latest
+when a fast swipe crosses several records. A full page turn takes at least 750 ms;
+the eased paper curl lifts and settles without skipping a turn boundary. The animation follows the latest
 scroll position after each pause; reversing direction releases the current pause.
 Direct links and reduced-motion layouts remain immediate.
 Their text comes directly from the clinical entries in `index.html`, which also
@@ -258,7 +260,10 @@ in a separate background section. Upward scrolling turns the sheets back in orde
 into the live RNA sequence.
 
 The final scroll chapter approaches the smaller iPhone lying on
-the same desk. A real HTML screen follows the phone glass through a perspective
+the same desk. The camera rises to frame both the clipboard and phone, glides
+right, and descends directly above the glass along overlapping eased motions.
+A fast swipe takes at least 1.6 seconds to travel through this approach.
+A real HTML screen follows the phone glass through a perspective
 transform; GitHub, Google Scholar, Email, and LinkedIn are native links with
 keyboard focus and mobile tap targets. The email is `jannis.buecking@gmail.com`,
 as listed on the owner's public GitHub profile. The closer final camera view looks directly down onto the glass, with an upright
@@ -266,7 +271,10 @@ rectangular screen and level edges. The phone stays fixed on the table throughou
 
 Contributions appear only in the phone widget, using the daily snapshot through
 one cached browser request. Its detail link opens the public GitHub profile. The screen is hidden behind foreground objects,
-and links become interactive when the camera approaches. Reduced-motion, no-JS,
+and links become interactive when the camera nearly settles above the phone.
+The room caches static shadows, only deforms the moving sheet, avoids rendering
+identical paused frames, and uses cached object bounds to narrow phone visibility
+checks. Reduced-motion, no-JS,
 short-screen, and unavailable-WebGL layouts retain the phone contact links as a
 normal HTML card. `#contact` approaches the phone directly.
 

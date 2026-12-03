@@ -68,6 +68,45 @@ test('the phone chapter follows the same Clinic camera path', () => {
   } finally { previous.dispose(); room.dispose(); }
 });
 
+test('the phone approach first frames both objects then stays clear as the camera glides in', () => {
+  const room = createClinicalRoom('consultation', undefined, { includePhone: true });
+  try {
+    room.update(PHONE_STOP); room.group.updateMatrixWorld(true);
+    const phone = room.phone, ray = new THREE.Raycaster();
+    for (const aspect of [320 / 780, 390 / 844, 430 / 932, 1.104, 1512 / 982]) {
+      const camera = new THREE.PerspectiveCamera(42, aspect, .05, 180);
+      const project = point => point.project(camera);
+      const setPose = t => {
+        const view = room.pose(CLINICAL_FRACTION + (PHONE_STOP - CLINICAL_FRACTION) * t, aspect);
+        camera.position.copy(view.position); camera.up.copy(view.up); camera.lookAt(view.target); camera.updateMatrixWorld(true);
+        return view;
+      };
+      const start = setPose(0), wide = setPose(.40);
+      assert.ok(wide.position.y > start.position.y);
+      for (const [object, width, height] of [[room.clipboard.object, room.clipboard.width, room.clipboard.height], [phone.object, phone.width, phone.height]]) {
+        for (const x of [-.5, .5]) for (const y of [-.5, .5]) {
+          const p = project(object.localToWorld(new THREE.Vector3(x * width, y * height, 0)));
+          assert.ok(Math.abs(p.x) < .95 && Math.abs(p.y) < .95, 'both clipboard and phone fit the pullback');
+        }
+      }
+      for (let step = 6; step <= 20; step++) {
+        setPose(step / 20);
+        for (const [x,y] of [[0,0],[-.34,.34],[.34,.34],[.34,-.34],[-.34,-.34]]) {
+          const point = phone.object.localToWorld(new THREE.Vector3(x * phone.width, y * phone.height, 0));
+          ray.set(camera.position, point.sub(camera.position).normalize());
+          assert.equal(ray.intersectObject(room.group, true)[0].object, phone.object, 'no occluder makes the screen flash');
+        }
+      }
+      // The overlapping easing windows start and finish at rest, with no
+      // discontinuity when the camera switches from rise to glide to descent.
+      for (const t of [.08, .34, .46, .76]) {
+        const a = setPose(t - 1e-5).position, b = setPose(t).position, c = setPose(t + 1e-5).position;
+        assert.ok(b.clone().sub(a).distanceTo(c.clone().sub(b)) < 1e-6);
+      }
+    }
+  } finally { room.dispose(); }
+});
+
 test('the phone is unobstructed and its real HTML screen matches the projected glass on desktop and mobile', () => {
   const room = createClinicalRoom('consultation', undefined, { includePhone: true });
   try {

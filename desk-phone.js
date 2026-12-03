@@ -6,6 +6,7 @@ export function createDeskPhone(host) {
   const screen = host.querySelector('.desk-phone');
   const calendar = host.querySelector('.phone-calendar');
   const ray = new THREE.Raycaster();
+  let cachedRoom, occluders = [];
   let mounted = false;
   const parseDate = value => new Date(`${value}T00:00:00Z`);
   getContributionData().then(data => {
@@ -48,7 +49,22 @@ export function createDeskPhone(host) {
   function update(room, camera, width, height, progress, visible) {
     if (!visible || !room.phone) { hide(); return; }
     const phone = room.phone;
-    camera.updateMatrixWorld(true); room.group.updateMatrixWorld(true);
+    camera.updateMatrixWorld(true);
+    if (cachedRoom !== room) {
+      cachedRoom = room;
+      room.group.updateMatrixWorld(true);
+      occluders = [];
+      const movingGeometry = new Set(room.pages.map(page => page.geometry));
+      room.group.traverse(object => {
+        if (!object.isMesh) return;
+        // Static furniture has fixed world bounds. Moving paper has a
+        // conservative sphere covering every curl, so this cache is safe.
+        const bounds = movingGeometry.has(object.geometry)
+          ? object.geometry.boundingSphere.clone().applyMatrix4(object.matrixWorld).getBoundingBox(new THREE.Box3())
+          : new THREE.Box3().setFromObject(object);
+        occluders.push({ object, bounds });
+      });
+    }
     const center = phone.object.getWorldPosition(new THREE.Vector3());
     const rotation = phone.object.getWorldQuaternion(new THREE.Quaternion());
     const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(rotation);
@@ -59,14 +75,17 @@ export function createDeskPhone(host) {
     // HTML must never paint through a page, lamp, or other foreground object.
     for (const [x,y] of [[0,0],[-.34,.34],[.34,.34],[.34,-.34],[-.34,-.34]]) {
       const point = phone.object.localToWorld(new THREE.Vector3(x * phone.width, y * phone.height, 0));
-      ray.set(camera.position, point.sub(camera.position).normalize());
-      if (ray.intersectObject(room.group, true)[0]?.object !== phone.object) { hide(); return; }
+      const direction = point.sub(camera.position);
+      ray.far = direction.length() + .001;
+      ray.set(camera.position, direction.normalize());
+      const candidates = occluders.filter(({ bounds }) => ray.ray.intersectsBox(bounds)).map(({ object }) => object);
+      if (ray.intersectObjects(candidates, false)[0]?.object !== phone.object) { hide(); return; }
     }
     const quad = points.map(point => ({ x: (point.x + 1) * width / 2, y: (1 - point.y) * height / 2 }));
     const matrix = phoneTransform(quad, 360, 780);
     if (!matrix) { hide(); return; }
     screen.style.transform = `matrix3d(${matrix.join(',')})`; screen.classList.add('is-phone-visible');
-    const interactive = progress >= .90;
+    const interactive = progress >= .94;
     screen.classList.toggle('is-phone-interactive', interactive); screen.inert = !interactive;
     host.setAttribute('aria-hidden', String(!interactive));
   }

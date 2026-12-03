@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three/three.module.js';
 import './projects.js?v=green-particles';
-import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, PHONE_STOP, clinicalScrollOffset, clinicalScrollProgress, smooth, createClinicalPlayback } from './previews/clinical-room-model.js?v=slower-clipboard';
+import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, PHONE_STOP, clinicalScrollOffset, clinicalScrollProgress, smooth, createClinicalPlayback } from './previews/clinical-room-model.js?v=desk-glide';
 import { createClinicalTextures } from './previews/clinical-textures.js?v=five-clinical';
 import { captureRNAScene } from './clinical-snapshot.js?v=monitor-fit';
 import { experiences } from './previews/clinical-data.js?v=five-clinical';
-import { createDeskPhone } from './desk-phone.js?v=calendar-fallback';
+import { createDeskPhone } from './desk-phone.js?v=desk-glide';
 
 const section = document.getElementById('clinical');
 const projects = document.getElementById('projects');
@@ -26,6 +26,7 @@ let enabled = false, unavailable = false, queued = false, layoutQueued = false;
 let renderer, world, camera, room, textures;
 let width = 0, height = 0, distance = 0, current = 0, lastTime = 0, ready = false;
 let snapshotReady = false, capturePending = false, frozen = false;
+let renderedProgress = null;
 let resizeProgress = null;
 const playback = createClinicalPlayback();
 let pauseTimer;
@@ -43,6 +44,7 @@ function initialize() {
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, width <= 760 ? 3 : 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
     container.append(renderer.domElement);
     world = new THREE.Scene(); world.add(new THREE.HemisphereLight('#fffdf2', '#b8c2b7', 2.5));
     const sun = new THREE.DirectionalLight('#fff5dd', 3.3); sun.position.set(-3, 10, 8); sun.castShadow = true;
@@ -62,6 +64,7 @@ function progress() { return distance ? clinicalScrollProgress(clamp(-journey.ge
 function request() { if (!queued) { queued = true; requestAnimationFrame(frame); } }
 function reset() {
   resetPlayback();
+  renderedProgress = null;
   enabled = false; freeze(false);
   section.classList.remove('is-enhanced'); projects.classList.remove('has-clinical-link', 'is-clinical-handoff');
   journey.style.removeProperty('height'); heading.style.removeProperty('opacity'); caption.style.removeProperty('opacity');
@@ -86,6 +89,7 @@ function layout() {
   const pixelRatio = Math.min(devicePixelRatio || 1, width <= 760 ? 3 : 1.5);
   if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
   renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix();
+  renderer.shadowMap.needsUpdate = true;
   section.dataset.pixelRatio = String(pixelRatio);
   const background = getComputedStyle(document.documentElement).getPropertyValue('--background').trim(); renderer.setClearColor(background);
   if (wasPinned) scrollTo({ top: scrollY + journey.getBoundingClientRect().top + clinicalScrollOffset(previous) * distance, behavior: 'instant' });
@@ -111,6 +115,7 @@ function ensureSnapshot() {
     try {
       const snapshot = captureRNAScene(sourceScene, { aspect: room.entrance.width / room.entrance.height });
       textures.setScreen(snapshot, getComputedStyle(document.documentElement).getPropertyValue('--background').trim());
+      renderedProgress = null;
       snapshotReady = true; section.dataset.snapshot = 'ready'; request();
     } catch {
       unavailable = true; refresh();
@@ -132,7 +137,7 @@ function frame(time) {
   clearTimeout(pauseTimer);
   const bounds = journey.getBoundingClientRect(), target = progress();
   const dt = lastTime ? Math.min(200, time - lastTime) : 16; lastTime = time;
-  if (bounds.top > 1) { resetPlayback(); current = 0; ready = true; handoff(0, bounds.top); phone.hide(); return; }
+  if (bounds.top > 1) { resetPlayback(); renderedProgress = null; current = 0; ready = true; handoff(0, bounds.top); phone.hide(); return; }
   freeze(true);
   let wait = 0;
   if (!ready) current = target;
@@ -141,11 +146,13 @@ function frame(time) {
   const clinicalProgress = Math.min(1, current / CLINICAL_FRACTION);
   ensureSnapshot(); handoff(clinicalProgress, bounds.top);
   const visible = bounds.bottom > 0 && !document.hidden;
-  if (!visible) { resetPlayback(); current = target; ready = false; phone.hide(); return; }
-  if (snapshotReady) {
+  if (!visible) { resetPlayback(); renderedProgress = null; current = target; ready = false; phone.hide(); return; }
+  if (snapshotReady && current !== renderedProgress) {
     const pose = room.pose(current, camera.aspect); camera.position.copy(pose.position); camera.up.copy(pose.up); camera.lookAt(pose.target);
-    room.update(current); renderer.render(world, camera);
+    if (room.update(current)) renderer.shadowMap.needsUpdate = true;
+    renderer.render(world, camera);
     phone.update(room, camera, width, height, current, visible);
+    renderedProgress = current;
   }
   const phase = current > CLINICAL_FRACTION ? 'phone' : clinicalProgress < .035 ? 'handoff' : clinicalProgress < .34 ? 'zoomout' : clinicalProgress < .42 ? 'room' : 'experience';
   const index = room?.clipboard?.activePage ?? READING_STOPS.reduce((active, stop, index) => clinicalProgress >= stop ? index : active, 0);

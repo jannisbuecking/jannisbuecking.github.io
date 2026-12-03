@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three/three.module.js';
 import { monitorCaptureFrame } from '../clinical-snapshot.js';
-import { createClinicalRoom, clipboardPagePose, PAGE_LENGTH, BINDING_HEIGHT, BINDING_Y, READING_STOPS, PAGE_TURN_STARTS, PAGE_TURN_DURATION, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, clinicalScrollOffset, clinicalScrollProgress, createClinicalPlayback, CLINICAL_PAGE_PAUSE_MS } from '../previews/clinical-room-model.js';
+import { createClinicalRoom, clipboardPagePose, PAGE_LENGTH, BINDING_HEIGHT, BINDING_Y, READING_STOPS, PAGE_TURN_STARTS, PAGE_TURN_DURATION, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, clinicalScrollOffset, clinicalScrollProgress, createClinicalPlayback, CLINICAL_PAGE_PAUSE_MS, CLINICAL_PAGE_TURN_MS, PHONE_STOP } from '../previews/clinical-room-model.js';
 
 test('fast swipes hold each fully open record before passing to the next', () => {
   const stops = READING_STOPS.map(stop => stop * CLINICAL_FRACTION);
@@ -37,7 +37,22 @@ test('reversing a swipe releases a pause and a reset clears pending playback', (
   assert.ok(playback.advance(current, 1, time + 32, 16).progress > stop);
 });
 
-test('clipboard scrolling takes twice the previous distance while the room and phone retain their pace', () => {
+test('fast swipes cannot skip the paper lift or accelerate a whole turn past its intended duration', () => {
+  for (const direction of [1, -1]) {
+    const playback = createClinicalPlayback();
+    const start = PAGE_TURN_STARTS[0] * CLINICAL_FRACTION, end = (PAGE_TURN_STARTS[0] + PAGE_TURN_DURATION) * CLINICAL_FRACTION;
+    let current = direction === 1 ? start : end, elapsed = 0;
+    const target = direction === 1 ? 1 : 0;
+    while ((direction === 1 ? current < end : current > start) && elapsed < 3000) {
+      const next = playback.advance(current, target, elapsed, 16).progress;
+      assert.ok(Math.abs(next - current) <= (end - start) * 16 / CLINICAL_PAGE_TURN_MS + 1e-10);
+      current = next; elapsed += 16;
+    }
+    assert.ok(elapsed >= CLINICAL_PAGE_TURN_MS && elapsed < CLINICAL_PAGE_TURN_MS + 32);
+  }
+});
+
+test('clipboard and phone scrolling require more distance while the room entrance retains its pace', () => {
   const distance = progress => clinicalScrollOffset(progress) * CLINICAL_SCROLL_LENGTH;
   for (let progress = 0; progress <= 1; progress += .001) {
     assert.ok(Math.abs(clinicalScrollProgress(clinicalScrollOffset(progress)) - progress) < 1e-12, 'scroll positions and deep links round-trip without jumps');
@@ -47,7 +62,8 @@ test('clipboard scrolling takes twice the previous distance while the room and p
     assert.ok(Math.abs((distance(to) - distance(from)) / (to - from) - 1.5) < 1e-12);
   }
   assert.ok(Math.abs((distance(.3) - distance(.1)) / .2 - 1) < 1e-12);
-  assert.ok(Math.abs((distance(.99) - distance(.8)) / .19 - 1) < 1e-12);
+  assert.ok(Math.abs((distance(PHONE_STOP) - distance(CLINICAL_FRACTION)) / (PHONE_STOP - CLINICAL_FRACTION) - 1.5) < 1e-12);
+  assert.ok(Math.abs((distance(.99) - distance(PHONE_STOP)) / (.99 - PHONE_STOP) - 1) < 1e-12);
   assert.equal(clinicalScrollProgress(0), 0);
   assert.equal(clinicalScrollProgress(1), 1);
 });

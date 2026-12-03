@@ -9,14 +9,20 @@ export const PAGE_TURN_DURATION = READING_INTERVAL * 2 / 3;
 export const CLINICAL_FRACTION = .78;
 export const PHONE_STOP = .96;
 export const CLINICAL_PAGE_SCROLL_SCALE = 1.5;
+export const PHONE_SCROLL_SCALE = 1.5;
 const pageStart = READING_STOPS[0] * CLINICAL_FRACTION;
 const pageEnd = READING_STOPS.at(-1) * CLINICAL_FRACTION;
 const pageSpan = pageEnd - pageStart;
-export const CLINICAL_SCROLL_LENGTH = 1 + pageSpan * (CLINICAL_PAGE_SCROLL_SCALE - 1);
+const phoneSpan = PHONE_STOP - CLINICAL_FRACTION;
+const clipboardExtra = pageSpan * (CLINICAL_PAGE_SCROLL_SCALE - 1);
+const phoneExtra = phoneSpan * (PHONE_SCROLL_SCALE - 1);
+export const CLINICAL_SCROLL_LENGTH = 1 + clipboardExtra + phoneExtra;
 
 export const CLINICAL_PAGE_PAUSE_MS = 550;
+export const CLINICAL_PAGE_TURN_MS = 750;
 export function createClinicalPlayback() {
   const stops = READING_STOPS.map(stop => stop * CLINICAL_FRACTION);
+  const turns = PAGE_TURN_STARTS.map(start => [start * CLINICAL_FRACTION, (start + PAGE_TURN_DURATION) * CLINICAL_FRACTION]);
   const epsilon = .00002;
   let hold = null;
   function reset() { hold = null; }
@@ -38,7 +44,27 @@ export function createClinicalPlayback() {
     const destination = stop ?? target;
     // The first frame after a timer wake must not consume the entire pause
     // as animation time and jump most of the way through the next turn.
-    const next = current + (destination - current) * (1 - Math.exp(-Math.min(dt, 50) / 65));
+    const elapsed = Math.min(dt, 50);
+    let next = current + (destination - current) * (1 - Math.exp(-elapsed / 65));
+    // No swipe can jump over a turn boundary, or move a whole sheet in less
+    // than 750 ms. The paper's own easing handles its lift and landing.
+    for (const [start, end] of turns) {
+      const speed = (end - start) / CLINICAL_PAGE_TURN_MS;
+      if (direction > 0) {
+        if (current < start && next > start) next = start;
+        else if (current >= start && current < end) next = Math.min(next, end, current + speed * elapsed);
+      } else if (direction < 0) {
+        if (current > end && next < end) next = end;
+        else if (current > start && current <= end) next = Math.max(next, start, current - speed * elapsed);
+      }
+    }
+    // A separate, slower camera approach avoids a fast swipe jumping into the phone.
+    if (direction > 0 && current < CLINICAL_FRACTION && next > CLINICAL_FRACTION) next = CLINICAL_FRACTION;
+    else if (direction < 0 && current > PHONE_STOP && next < PHONE_STOP) next = PHONE_STOP;
+    else if (current >= CLINICAL_FRACTION && current <= PHONE_STOP) {
+      const travel = phoneSpan * elapsed / 1600;
+      next = current + Math.max(-travel, Math.min(travel, next - current));
+    }
     if (Math.abs(destination - next) <= epsilon) {
       if (stop !== undefined) {
         hold = { direction, until: time + CLINICAL_PAGE_PAUSE_MS };
@@ -51,17 +77,24 @@ export function createClinicalPlayback() {
   return { advance, reset };
 }
 
-// Lengthen only the clipboard passage. The room entrance and phone retain
-// their original physical scroll distances, including after resizing/deep links.
+// Lengthen the clipboard and phone approach while preserving the entrance pace.
+// Both directions, deep links, and resizing use the same mapping.
 export function clinicalScrollOffset(progress) {
   const p = Math.max(0, Math.min(1, progress));
-  return (p + (CLINICAL_PAGE_SCROLL_SCALE - 1) * Math.max(0, Math.min(pageSpan, p - pageStart))) / CLINICAL_SCROLL_LENGTH;
+  if (p === 0 || p === 1) return p;
+  return (p + (CLINICAL_PAGE_SCROLL_SCALE - 1) * Math.max(0, Math.min(pageSpan, p - pageStart))
+    + (PHONE_SCROLL_SCALE - 1) * Math.max(0, Math.min(phoneSpan, p - CLINICAL_FRACTION))) / CLINICAL_SCROLL_LENGTH;
 }
 export function clinicalScrollProgress(offset) {
+  if (offset <= 0) return 0;
+  if (offset >= 1) return 1;
   const distance = Math.max(0, Math.min(1, offset)) * CLINICAL_SCROLL_LENGTH;
   if (distance <= pageStart) return distance;
   if (distance < pageStart + pageSpan * CLINICAL_PAGE_SCROLL_SCALE) return pageStart + (distance - pageStart) / CLINICAL_PAGE_SCROLL_SCALE;
-  return distance - pageSpan * (CLINICAL_PAGE_SCROLL_SCALE - 1);
+  const afterClipboard = distance - clipboardExtra;
+  if (afterClipboard <= CLINICAL_FRACTION) return afterClipboard;
+  if (afterClipboard < CLINICAL_FRACTION + phoneSpan * PHONE_SCROLL_SCALE) return CLINICAL_FRACTION + (afterClipboard - CLINICAL_FRACTION) / PHONE_SCROLL_SCALE;
+  return afterClipboard - phoneExtra;
 }
 
 export const PAGE_LENGTH = 1.34;
@@ -245,8 +278,14 @@ export function createClinicalRoom(variant, textureFactory = () => null, options
     experiences.forEach((item, index) => {
       const hinge = new THREE.Group(); hinge.name = `clinical-page-${index + 1}`;
       hinge.position.set(0, BINDING_Y, BINDING_HEIGHT); board.add(hinge);
-      const columns = 8, rows = 96;
+      const columns = 6, rows = 64;
       const geometry = new THREE.PlaneGeometry(.99, PAGE_LENGTH, columns, rows);
+      geometry.attributes.position.setUsage(THREE.DynamicDrawUsage);
+      geometry.attributes.normal.setUsage(THREE.DynamicDrawUsage);
+      // Every possible curl lies within one sheet length of its binding.
+      // Use stable conservative bounds instead of recomputing them every frame.
+      geometry.boundingBox = new THREE.Box3();
+      geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, PAGE_LENGTH / 2, 0), Math.hypot(.495, PAGE_LENGTH));
       const paper = mesh(hinge, geometry, textured('experience', index), [0, -PAGE_LENGTH / 2, 0], 'clinical-page-front');
       // Keep the printed text crisp while receiving the lifting sheet's shadow.
       const shadowMaterial = new THREE.ShadowMaterial({ color: '#24382a', opacity: .22, depthWrite: false }); materials.push(shadowMaterial);
@@ -260,6 +299,8 @@ export function createClinicalRoom(variant, textureFactory = () => null, options
         ...Array.from({ length: rows - 1 }, (_, i) => (rows - 1 - i) * (columns + 1)),
       ];
       const edgeGeometry = new THREE.BufferGeometry(); edgeGeometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(perimeter.length * 3), 3));
+      edgeGeometry.attributes.position.setUsage(THREE.DynamicDrawUsage);
+      edgeGeometry.boundingSphere = geometry.boundingSphere.clone();
       const edgeMaterial = new THREE.LineBasicMaterial({ color: '#a8b09e', transparent: true, opacity: .85, depthWrite: false }); materials.push(edgeMaterial);
       const edge = new THREE.LineLoop(edgeGeometry, edgeMaterial); edge.name = 'paper-edge'; edge.position.set(0, -.67, .0008); edge.raycast = () => {}; hinge.add(edge);
       pages.push({ hinge, paper, back, geometry, edge, perimeter, turn: -1 });
@@ -327,29 +368,45 @@ export function createClinicalRoom(variant, textureFactory = () => null, options
     const frame = worldFrame(phone, .01), tangent = Math.tan(42 * Math.PI / 360);
     const distance = 1.10 * Math.max(phone.bodyHeight / (2 * tangent), phone.bodyWidth / (2 * tangent * aspect));
     // Finish directly above the glass: an upright rectangle without perspective tilt.
-    const position = frame.position.clone().addScaledVector(frame.normal, distance);
-    const amount = smooth((progress - CLINICAL_FRACTION) / .16);
-    return { position: clinical.position.lerp(position, amount), target: clinical.target.lerp(frame.position, amount), up: clinical.up.lerp(frame.up, amount).normalize(), fov: 42 };
+    const t = Math.max(0, Math.min(1, (progress - CLINICAL_FRACTION) / phoneSpan));
+    // The camera first rises enough to see both objects, glides right at that
+    // higher altitude, and then descends. Overlapping eased motions join
+    // without stopping between the three stages.
+    const rise = smooth(t / .34), glide = smooth((t - .08) / .68), descend = smooth((t - .46) / .54);
+    const wideDistance = Math.max(5.7, 3.95 / (2 * tangent * aspect));
+    const target = clinical.target.clone().lerp(frame.position, glide);
+    const initialOffset = clinical.position.clone().sub(clinical.target);
+    const altitude = THREE.MathUtils.lerp(THREE.MathUtils.lerp(initialOffset.y, wideDistance, rise), distance, descend);
+    const offset = new THREE.Vector3(initialOffset.x * (1 - rise), altitude, initialOffset.z * (1 - rise));
+    return { position: target.clone().add(offset), target, up: clinical.up.clone().lerp(frame.up, rise).normalize(), fov: 42 };
   }
   function update(progress) {
+    let changed = false;
     const clinical = phone ? Math.min(1, progress / CLINICAL_FRACTION) : progress;
     pages.forEach((page, index) => {
       const turn = index < pages.length - 1 ? Math.max(0, Math.min(1, (clinical - PAGE_TURN_STARTS[index]) / PAGE_TURN_DURATION)) : 0;
       if (turn !== page.turn) {
+        changed = true;
         const positions = page.geometry.attributes.position, uv = page.geometry.attributes.uv;
+        let minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
         for (let vertex = 0; vertex < positions.count; vertex++) {
           const point = clipboardPagePose(turn, 1 - uv.getY(vertex), 2 * uv.getX(vertex) - 1, index);
           positions.setY(vertex, point.y);
           positions.setZ(vertex, point.z);
+          minY = Math.min(minY, point.y); maxY = Math.max(maxY, point.y);
+          minZ = Math.min(minZ, point.z); maxZ = Math.max(maxZ, point.z);
         }
-        positions.needsUpdate = true; page.geometry.computeVertexNormals(); page.geometry.computeBoundingSphere(); page.geometry.computeBoundingBox();
+        page.geometry.boundingBox.min.set(-.495, minY, minZ);
+        page.geometry.boundingBox.max.set(.495, maxY, maxZ);
+        positions.needsUpdate = true; page.geometry.computeVertexNormals();
         const edgePositions = page.edge.geometry.attributes.position;
         page.perimeter.forEach((vertex, index) => edgePositions.setXYZ(index, positions.getX(vertex), positions.getY(vertex), positions.getZ(vertex)));
-        edgePositions.needsUpdate = true; page.edge.geometry.computeBoundingSphere();
+        edgePositions.needsUpdate = true;
         page.turn = turn;
       }
     });
     if (clipboard) clipboard.activePage = pages.reduce((active, page, index) => page.turn >= .5 ? index + 1 : active, 0);
+    return changed;
   }
   function dispose() {
     const geometries = new Set(); group.traverse(object => { if (object.geometry) geometries.add(object.geometry); });
