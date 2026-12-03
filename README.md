@@ -234,7 +234,11 @@ flickering; the camera also uses a larger near plane for better depth precision.
 The Clinic overview stays 14% closer to the desk. On phones up to 760 CSS pixels
 wide, the room and document text render at native pixel density, capped at 3×,
 throughout the page turns and phone
-approach. Desktop retains its 1.5× rendering cap. Scrolling holds the camera on
+approach. Desktop renders at native density up to 2×. The printed document
+textures are drawn directly at 1536 × 2100 on phones and 2048 × 2800 on desktop,
+using stronger anisotropic filtering where supported. All five textures are
+prepared once; turning pages never repaints or reallocates their text textures.
+Scrolling holds the camera on
 the clipboard and turns its five sheets over the top clip: UT Southwestern,
 Great Ormond Street, Zomba (Pediatrics), University Medicine Oldenburg (Neurology),
 then John Radcliffe Hospital, Oxford University (Neurology). Two raised binding

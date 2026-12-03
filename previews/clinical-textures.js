@@ -1,17 +1,21 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { experiences as defaultExperiences, molecularPaths } from './clinical-data.js?v=five-clinical';
 
-export function createClinicalTextures(renderer, experiences = defaultExperiences) {
+export function createClinicalTextures(renderer, experiences = defaultExperiences, { paperScale = 1 } = {}) {
 let molecularCanvas, molecularTexture;
 function texture(kind, index) {
   const canvas = document.createElement('canvas');
-  canvas.width = kind === 'molecular' ? 2048 : 1024;
-  canvas.height = kind === 'molecular' ? 1400 : kind.includes('sign') ? 190 : 1400;
+  // Draw the actual glyphs at higher resolution, rather than upscaling an
+  // existing image. Wall signs and the monitor keep their original sizes.
+  const scale = kind === 'experience' ? Math.min(paperScale, renderer.capabilities.maxTextureSize / 1400) : 1;
+  canvas.width = kind === 'molecular' ? 2048 : Math.floor(1024 * scale);
+  canvas.height = kind === 'molecular' ? 1400 : kind.includes('sign') ? 190 : Math.floor(1400 * scale);
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#fdfcf8'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  map.anisotropy = Math.min(kind === 'experience' ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
   if (kind === 'molecular') { molecularCanvas = canvas; molecularTexture = map; drawMolecule(0); return map; }
+  ctx.scale(scale, scale);
   function wrap(text, y, font, color, lineHeight, maxWidth = 820) {
     ctx.font = font; ctx.fillStyle = color; let line = '';
     for (const word of text.split(/\s+/)) {

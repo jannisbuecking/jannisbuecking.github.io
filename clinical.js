@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import './projects.js?v=green-particles';
 import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, PHONE_STOP, clinicalScrollOffset, clinicalScrollProgress, smooth, createClinicalPlayback } from './previews/clinical-room-model.js?v=desk-glide';
-import { createClinicalTextures } from './previews/clinical-textures.js?v=five-clinical';
+import { createClinicalTextures } from './previews/clinical-textures.js?v=sharp-paper';
 import { captureRNAScene } from './clinical-snapshot.js?v=monitor-fit';
 import { experiences } from './previews/clinical-data.js?v=five-clinical';
 import { createDeskPhone } from './desk-phone.js?v=desk-glide';
@@ -41,7 +41,7 @@ function initialize() {
   if (renderer) return true;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, width <= 760 ? 3 : 1.5));
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, width <= 760 ? 3 : 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
@@ -52,7 +52,9 @@ function initialize() {
     sun.shadow.mapSize.set(1024, 1024); sun.shadow.normalBias = .035; sun.shadow.bias = -.00015; world.add(sun);
     const fill = new THREE.DirectionalLight('#dbe8ee', 1.1); fill.position.set(7, 6, -2); world.add(fill);
     camera = new THREE.PerspectiveCamera(42, 1, .05, 180);
-    textures = createClinicalTextures(renderer, entries);
+    // A 1.5× paper source comfortably covers native mobile pixels while
+    // limiting texture memory. Desktop can use the full 2× source.
+    textures = createClinicalTextures(renderer, entries, { paperScale: width <= 760 ? 1.5 : 2 });
     room = createClinicalRoom('consultation', textures.texture, { matchEntrance: true, includePhone: true }); world.add(room.group);
     renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); unavailable = true; refresh(); });
     return true;
@@ -86,7 +88,7 @@ function layout() {
   journey.style.height = `${height + distance}px`;
   // Keep the phone's native density throughout the room, page turns, and phone
   // approach. Only layout changes can resize the rendering buffer.
-  const pixelRatio = Math.min(devicePixelRatio || 1, width <= 760 ? 3 : 1.5);
+  const pixelRatio = Math.min(devicePixelRatio || 1, width <= 760 ? 3 : 2);
   if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
   renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix();
   renderer.shadowMap.needsUpdate = true;
