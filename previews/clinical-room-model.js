@@ -14,6 +14,43 @@ const pageEnd = READING_STOPS.at(-1) * CLINICAL_FRACTION;
 const pageSpan = pageEnd - pageStart;
 export const CLINICAL_SCROLL_LENGTH = 1 - pageSpan * (1 - CLINICAL_PAGE_SCROLL_SCALE);
 
+export const CLINICAL_PAGE_PAUSE_MS = 550;
+export function createClinicalPlayback() {
+  const stops = READING_STOPS.map(stop => stop * CLINICAL_FRACTION);
+  const epsilon = .00002;
+  let hold = null;
+  function reset() { hold = null; }
+  function advance(current, target, time, dt) {
+    const direction = Math.sign(target - current);
+    if (hold) {
+      // A deliberate reversal can leave the reading pause immediately.
+      if (time < hold.until && direction === hold.direction) {
+        return { progress: current, wait: hold.until - time };
+      }
+      if (time >= hold.until || (direction && direction !== hold.direction)) {
+        reset();
+        dt = Math.min(dt, 16);
+      }
+    }
+    const candidates = direction < 0 ? [...stops].reverse() : stops;
+    const stop = candidates.find(value => direction * (value - current) > epsilon
+      && direction * (target - value) >= 0);
+    const destination = stop ?? target;
+    // The first frame after a timer wake must not consume the entire pause
+    // as animation time and jump most of the way through the next turn.
+    const next = current + (destination - current) * (1 - Math.exp(-Math.min(dt, 50) / 65));
+    if (Math.abs(destination - next) <= epsilon) {
+      if (stop !== undefined) {
+        hold = { direction, until: time + CLINICAL_PAGE_PAUSE_MS };
+        return { progress: stop, wait: CLINICAL_PAGE_PAUSE_MS };
+      }
+      return { progress: destination, wait: 0 };
+    }
+    return { progress: next, wait: 0 };
+  }
+  return { advance, reset };
+}
+
 // Shorten only the clipboard passage. The room entrance and phone retain
 // their original physical scroll distances, including after resizing/deep links.
 export function clinicalScrollOffset(progress) {

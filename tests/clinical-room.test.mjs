@@ -2,7 +2,40 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three/three.module.js';
 import { monitorCaptureFrame } from '../clinical-snapshot.js';
-import { createClinicalRoom, clipboardPagePose, PAGE_LENGTH, BINDING_HEIGHT, BINDING_Y, READING_STOPS, PAGE_TURN_STARTS, PAGE_TURN_DURATION, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, clinicalScrollOffset, clinicalScrollProgress } from '../previews/clinical-room-model.js';
+import { createClinicalRoom, clipboardPagePose, PAGE_LENGTH, BINDING_HEIGHT, BINDING_Y, READING_STOPS, PAGE_TURN_STARTS, PAGE_TURN_DURATION, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, clinicalScrollOffset, clinicalScrollProgress, createClinicalPlayback, CLINICAL_PAGE_PAUSE_MS } from '../previews/clinical-room-model.js';
+
+test('fast swipes hold each fully open record before passing to the next', () => {
+  const stops = READING_STOPS.map(stop => stop * CLINICAL_FRACTION);
+  for (const direction of [1, -1]) {
+    const playback = createClinicalPlayback(), visited = [];
+    const target = direction === 1 ? 1 : 0;
+    let current = 1 - target, time = 0;
+    while (current !== target && time < 20000) {
+      const step = playback.advance(current, target, time, 16);
+      assert.ok(direction * (step.progress - current) >= 0);
+      current = step.progress;
+      if (step.wait > 0) {
+        visited.push(current);
+        assert.equal(step.wait, CLINICAL_PAGE_PAUSE_MS);
+        assert.equal(playback.advance(current, target, time + step.wait - 1, 200).progress, current);
+        time += step.wait;
+      }
+      time += 16;
+    }
+    assert.equal(current, target);
+    assert.deepEqual(visited, direction === 1 ? stops : stops.toReversed());
+  }
+});
+
+test('reversing a swipe releases a pause and a reset clears pending playback', () => {
+  const playback = createClinicalPlayback(), stop = READING_STOPS[1] * CLINICAL_FRACTION;
+  let time = 0, current = stop - .001, step;
+  do { time += 16; step = playback.advance(current, 1, time, 16); current = step.progress; } while (!step.wait && time < 2000);
+  assert.equal(current, stop);
+  assert.ok(playback.advance(current, 0, time + 16, 16).progress < stop);
+  playback.reset();
+  assert.ok(playback.advance(current, 1, time + 32, 16).progress > stop);
+});
 
 test('clipboard scrolling takes 25 percent less distance without speeding up the room or phone', () => {
   const distance = progress => clinicalScrollOffset(progress) * CLINICAL_SCROLL_LENGTH;

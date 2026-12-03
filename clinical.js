@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import './projects.js?v=green-particles';
-import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, PHONE_STOP, clinicalScrollOffset, clinicalScrollProgress, smooth } from './previews/clinical-room-model.js?v=responsive-scroll';
+import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, PHONE_STOP, clinicalScrollOffset, clinicalScrollProgress, smooth, createClinicalPlayback } from './previews/clinical-room-model.js?v=page-pauses';
 import { createClinicalTextures } from './previews/clinical-textures.js?v=five-clinical';
 import { captureRNAScene } from './clinical-snapshot.js?v=monitor-fit';
 import { experiences } from './previews/clinical-data.js?v=five-clinical';
@@ -27,6 +27,10 @@ let renderer, world, camera, room, textures;
 let width = 0, height = 0, distance = 0, current = 0, lastTime = 0, ready = false;
 let snapshotReady = false, capturePending = false, frozen = false;
 let resizeProgress = null;
+const playback = createClinicalPlayback();
+let pauseTimer;
+
+function resetPlayback() { clearTimeout(pauseTimer); playback.reset(); }
 
 function freeze(active) {
   if (frozen === active) return;
@@ -57,6 +61,7 @@ function initialize() {
 function progress() { return distance ? clinicalScrollProgress(clamp(-journey.getBoundingClientRect().top / distance)) : 0; }
 function request() { if (!queued) { queued = true; requestAnimationFrame(frame); } }
 function reset() {
+  resetPlayback();
   enabled = false; freeze(false);
   section.classList.remove('is-enhanced'); projects.classList.remove('has-clinical-link', 'is-clinical-handoff');
   journey.style.removeProperty('height'); heading.style.removeProperty('opacity'); caption.style.removeProperty('opacity');
@@ -124,17 +129,19 @@ function handoff(progress, top) {
 }
 function frame(time) {
   queued = false; if (!enabled) return;
+  clearTimeout(pauseTimer);
   const bounds = journey.getBoundingClientRect(), target = progress();
   const dt = lastTime ? Math.min(200, time - lastTime) : 16; lastTime = time;
-  if (bounds.top > 1) { current = 0; ready = false; handoff(0, bounds.top); phone.hide(); return; }
+  if (bounds.top > 1) { resetPlayback(); current = 0; ready = true; handoff(0, bounds.top); phone.hide(); return; }
   freeze(true);
-  if (!ready || target === 0 || target === 1) current = target;
-  else current += (target - current) * (1 - Math.exp(-dt / 65));
+  let wait = 0;
+  if (!ready) current = target;
+  else if (snapshotReady) ({ progress: current, wait } = playback.advance(current, target, time, dt));
   ready = true;
   const clinicalProgress = Math.min(1, current / CLINICAL_FRACTION);
   ensureSnapshot(); handoff(clinicalProgress, bounds.top);
   const visible = bounds.bottom > 0 && !document.hidden;
-  if (!visible) { current = target; ready = false; phone.hide(); return; }
+  if (!visible) { resetPlayback(); current = target; ready = false; phone.hide(); return; }
   if (snapshotReady) {
     const pose = room.pose(current, camera.aspect); camera.position.copy(pose.position); camera.up.copy(pose.up); camera.lookAt(pose.target);
     room.update(current); renderer.render(world, camera);
@@ -145,7 +152,10 @@ function frame(time) {
   heading.style.opacity = String(smooth((clinicalProgress - .10) / .15) * (1 - smooth((clinicalProgress - .40) / .04)));
   caption.style.opacity = String(smooth((clinicalProgress - .07) / .12));
   section.dataset.phase = phase; section.dataset.progress = current.toFixed(4); section.dataset.activeExperience = String(index);
-  if (Math.abs(current - target) > .00002) request();
+  if (Math.abs(current - target) > .00002) {
+    if (wait > 0) pauseTimer = setTimeout(request, wait);
+    else request();
+  }
 }
 function refresh() {
   const before = section.getBoundingClientRect(), reading = before.top < innerHeight && before.bottom > 0;
@@ -161,6 +171,7 @@ function routeHash() {
   const overview = ['#clinical', '#clinical-title'].includes(location.hash);
   const contact = ['#contact', '#phone-title'].includes(location.hash);
   if (index < 0 && !overview && !contact) return;
+  resetPlayback();
   current = contact ? PHONE_STOP : (overview ? .36 : READING_STOPS[index]) * CLINICAL_FRACTION; ready = true;
   scrollTo({ top: scrollY + journey.getBoundingClientRect().top + clinicalScrollOffset(current) * distance, behavior: 'instant' }); request();
 }

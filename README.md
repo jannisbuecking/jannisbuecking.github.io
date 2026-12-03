@@ -244,6 +244,10 @@ the examination area, clear of these sight lines. The complete turn is reversibl
 and leaves the next record unobstructed. The clipboard passage requires 25%
 less scrolling; the room entrance and phone approach retain their original
 physical scroll distances. Deep links and resizing use the same reversible mapping.
+Each clinical record holds for 550 ms before continuing to the next page, even
+when a fast swipe crosses several records. The animation follows the latest
+scroll position after each pause; reversing direction releases the current pause.
+Direct links and reduced-motion layouts remain immediate.
 Their text comes directly from the clinical entries in `index.html`, which also
 serve as the accessible static fallback. Clinical experience is no longer repeated
 in a separate background section. Upward scrolling turns the sheets back in order and returns through the monitor
