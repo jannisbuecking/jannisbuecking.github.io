@@ -11,7 +11,7 @@ the same content, geometry, scroll timing, and interactive links:
 - [Midnight](https://jannisbuecking.github.io/?style=midnight): deep navy, cyan, and understated technical styling.
 - [Archive](https://jannisbuecking.github.io/?style=archive): parchment, copper, and editorial serif headings.
 
-The ordinary URL retains the original light/dark green palette. `themes.css`
+The ordinary URL now uses Porcelain. The original [green palette](https://jannisbuecking.github.io/?style=green) remains available. `themes.css`
 defines the browser styling and `site-theme.js` supplies the matching material,
 document, and contribution-calendar colors.
 
@@ -178,7 +178,9 @@ The overhead view uses solid, unlettered caps.
 After the fifth research/education label, the camera pulls back and returns overhead before the rotor
 indexes to the project sample. Tube six, labeled **Projects**, opens: only its
 cap lifts and moves aside. All six tubes use the same green cap, translucent
-liquid filling. The first five tubes contain no particles; tube six reveals its
+liquid filling. Continuous lathed profiles for the tube wall and liquid remove
+the cylinder/cone seam. Depth-ordered front shells prevent the more distant
+liquid levels from blending through the nearer tubes. The first five tubes contain no particles; tube six reveals its
 100 suspended green particles only as the camera dives into the liquid.
 There is no pellet. The camera centers over the opening and descends through
 the lightly tinted liquid surface, whose reflection softens continuously as

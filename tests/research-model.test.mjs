@@ -105,15 +105,40 @@ test("research, education, and projects follow the requested six-tube sequence",
       assert.ok(tube.position.clone().add(opposite.position).length() < 1e-9);
       assert.deepEqual(tube.getObjectByName("tube-wall").geometry.parameters, opposite.getObjectByName("tube-wall").geometry.parameters);
       assert.deepEqual(tube.getObjectByName("liquid-column").geometry.parameters, opposite.getObjectByName("liquid-column").geometry.parameters);
-      for (const name of ["cap", "cap-top", "cap-rib", "liquid-column", "liquid-cone"]) {
+      for (const name of ["cap", "cap-top", "cap-rib", "liquid-column", "tube-wall"]) {
         assert.equal(tube.getObjectByName(name).material, next.getObjectByName(name).material, "all six tubes share the same cap and filling materials");
         assert.ok(tube.getObjectByName(name).visible);
       }
+      assert.equal(tube.getObjectByName("liquid-cone"), undefined, "the liquid is one continuous mesh");
+      assert.equal(tube.getObjectByName("conical-tip"), undefined, "the shell is one continuous mesh");
       const particles = tube.getObjectByName("sample-particles");
       if (index === SAMPLE_SLOT) { assert.equal(particles.count, 100); assert.equal(particles.visible, false); }
       else assert.equal(particles, undefined);
       assert.equal(tube.getObjectByName("cap-rib").count, 32, "instancing preserves all cap ridges");
       assert.equal(tube.getObjectByName("sample-pellet"), undefined);
+    }
+  } finally { model.dispose(); }
+});
+
+test("the continuous liquid and tube shell render in depth order as the rotor turns", () => {
+  const model = createCentrifuge(colors);
+  try {
+    const camera = new THREE.OrthographicCamera(-8, 8, 5, -5, .005, 100);
+    for (const angle of [0, .4, 1.1, 2, 3]) {
+      model.assembly.rotation.y = angle; model.assembly.updateMatrixWorld(true);
+      camera.position.set(0, 4, 18); camera.lookAt(0, 0, 0); camera.updateMatrixWorld(true);
+      model.sortTranslucentTubes(camera);
+      const ordered = [...model.tubeGroups].sort((a,b) => a.renderOrder - b.renderOrder);
+      const depth = tube => tube.getWorldPosition(new THREE.Vector3()).applyMatrix4(camera.matrixWorldInverse).z;
+      ordered.forEach((tube, index) => {
+        if (index) assert.ok(depth(ordered[index - 1]) >= depth(tube));
+        const wall = tube.getObjectByName("tube-wall"), liquid = tube.getObjectByName("liquid-column"), surface = tube.getObjectByName("liquid-surface");
+        assert.equal(wall.geometry.type, "LatheGeometry"); assert.equal(liquid.geometry.type, "LatheGeometry");
+        assert.ok(liquid.renderOrder < surface.renderOrder && surface.renderOrder < wall.renderOrder);
+        assert.ok(wall.material.depthWrite && liquid.material.depthWrite);
+        assert.equal(wall.material.side, THREE.FrontSide);
+        assert.equal(liquid.geometry.parameters.points.at(-1).y, surface.position.y);
+      });
     }
   } finally { model.dispose(); }
 });

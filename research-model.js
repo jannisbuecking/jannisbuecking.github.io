@@ -152,9 +152,11 @@ export function createCentrifuge(colors, textureFactory = () => null) {
   };
   const metal = standard({ color: colors.metal, metalness: .55, roughness: .38 });
   const edge = standard({ color: colors.rim, metalness: .45, roughness: .3 });
-  const plastic = standard({ color: colors.paper, metalness: 0, roughness: .32, transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide });
+  // The front wall is a single translucent shell. Its depth masks the rear
+  // tubes, keeping their liquid levels from showing through the nearer labels.
+  const plastic = standard({ color: colors.paper, metalness: 0, roughness: .32, transparent: true, opacity: .28, depthWrite: true, side: THREE.FrontSide });
   const researchCap = standard({ color: colors.accent, roughness: .7, metalness: 0 });
-  const researchLiquid = standard({ color: colors.accent, transparent: true, opacity: .45, metalness: 0, depthWrite: false });
+  const researchLiquid = standard({ color: new THREE.Color(colors.accent).lerp(new THREE.Color(colors.paper), .22), transparent: true, opacity: .94, metalness: 0, roughness: .52, depthWrite: true });
   const capBevels = [];
   const rotorTint = colors.rotor ?? {};
   const metalColor = new THREE.Color(colors.metal), capColor = new THREE.Color(colors.accent);
@@ -195,13 +197,16 @@ export function createCentrifuge(colors, textureFactory = () => null) {
     const capMaterial = researchCap;
     const liquidMaterial = researchLiquid;
     // Every tube has the same cap and filling; only the Projects tube contains particles.
-    mount(tube, new THREE.CylinderGeometry(.48, .48, 2.5, 48, 1, true), plastic, 0, .25, 0, "tube-wall");
-    mount(tube, new THREE.CylinderGeometry(.49, .49, .32, 48, 1, true), standard({ color: colors.metal, roughness: .32, metalness: 0, transparent: true, opacity: .7, depthWrite: false }), 0, 1.35, 0, "tube-neck");
-    mount(tube, new THREE.CylinderGeometry(.48, .055, .7, 48, 1, true), plastic, 0, -1.35, 0, "conical-tip");
-    mount(tube, new THREE.CylinderGeometry(.43, .43, .42, 40, 1, true), liquidMaterial, 0, -.77, 0, "liquid-column");
-    mount(tube, new THREE.CylinderGeometry(.43, .05, .64, 40, 1, true), liquidMaterial, 0, -1.3, 0, "liquid-cone");
-    const surface = mount(tube, new THREE.CircleGeometry(.43, 48), standard({ color: colors.accent, transparent: true, opacity: .18, metalness: 0, depthWrite: false, side: THREE.DoubleSide }), 0, -.56, 0, "liquid-surface");
+    const profile = points => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 96);
+    // One continuous profile for each shell and fill: no overlapping cone and
+    // cylinder passes, and no split seam or extra material at the shoulder.
+    const wall = mount(tube, profile([[0, -1.7], [.055, -1.7], [.478, -.995], [.48, -.975], [.48, 1.19], [.49, 1.21], [.49, 1.51]]), plastic, 0, 0, 0, "tube-wall");
+    wall.renderOrder = 3;
+    const liquid = mount(tube, profile([[0, -1.62], [.05, -1.62], [.423, -.992], [.43, -.968], [.43, -.56]]), liquidMaterial, 0, 0, 0, "liquid-column");
+    liquid.renderOrder = 1;
+    const surface = mount(tube, new THREE.CircleGeometry(.43, 96), standard({ color: colors.accent, transparent: true, opacity: .18, metalness: 0, depthWrite: false, side: THREE.DoubleSide }), 0, -.56, 0, "liquid-surface");
     surface.rotation.x = -Math.PI / 2;
+    surface.renderOrder = 2;
     const collar = mount(tube, new THREE.TorusGeometry(.59, .06, 12, 48), edge, 0, 1.25, 0, "support-collar");
     collar.rotation.x = Math.PI / 2;
     const cap = new THREE.Group();
@@ -229,6 +234,7 @@ export function createCentrifuge(colors, textureFactory = () => null) {
       const particles = new THREE.InstancedMesh(new THREE.SphereGeometry(SAMPLE_PARTICLE_RADIUS, 12, 8), particleMaterial, 100);
       particles.name = "sample-particles";
       particles.visible = false;
+      particles.renderOrder = 4;
       const matrix = new THREE.Matrix4();
       for (let n = 0; n < 100; n++) {
         const point = sampleParticle(n);
@@ -276,6 +282,14 @@ export function createCentrifuge(colors, textureFactory = () => null) {
     cap.position.set(smooth((amount - .3) / .7) * 1.4, amount * 1.6, 0);
     cap.rotation.y = amount * Math.PI * .8;
   }
+  function sortTranslucentTubes(camera) {
+    // Nearest shell writes depth before farther tubes blend. Sorting entire
+    // tubes, not their individual transparent pieces, removes ghost levels.
+    const point = new THREE.Vector3();
+    const depths = tubeGroups.map(tube => ({ tube, z: point.setFromMatrixPosition(tube.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z }));
+    depths.sort((a, b) => b.z - a.z);
+    depths.forEach(({ tube }, index) => { tube.renderOrder = 10 + index; });
+  }
   function immerseSample(cameraY, molecularAmount, dive) {
     const sample = tubeGroups[SAMPLE_SLOT];
     // The surface loses its reflection continuously as the lens enters the liquid.
@@ -300,5 +314,5 @@ export function createCentrifuge(colors, textureFactory = () => null) {
     material.map = texture;
     textures.add(texture);
   }
-  return { assembly, base, tubeGroups, openSample, immerseSample, setLabelTexture, releaseLabelTexture, setMobilePresentation, dispose };
+  return { assembly, base, tubeGroups, openSample, sortTranslucentTubes, immerseSample, setLabelTexture, releaseLabelTexture, setMobilePresentation, dispose };
 }

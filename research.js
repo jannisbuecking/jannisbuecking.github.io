@@ -2,7 +2,7 @@ import * as THREE from "./vendor/three/three.module.js";
 import { siteTheme } from "./site-theme.js?v=visual-previews";
 import "./projects.js?v=green-particles";
 import { createResearchBench, isPortraitBench, researchOverviewHeight } from "./research-bench.js?v=visual-previews";
-import { createCentrifuge, inspectionPose, molecularPose, sampleParticle, SAMPLE_PARTICLE_RADIUS, createOpeningSpin, OPENING_END, EXPERIENCE_SLOTS, SAMPLE_SLOT, SLOT_RADIUS, RESEARCH_STOPS } from "./research-model.js?v=visual-previews";
+import { createCentrifuge, inspectionPose, molecularPose, sampleParticle, SAMPLE_PARTICLE_RADIUS, createOpeningSpin, OPENING_END, EXPERIENCE_SLOTS, SAMPLE_SLOT, SLOT_RADIUS, RESEARCH_STOPS } from "./research-model.js?v=unified-liquid";
 
 (() => {
   const section = document.getElementById("research");
@@ -348,6 +348,7 @@ import { createCentrifuge, inspectionPose, molecularPose, sampleParticle, SAMPLE
     model.openSample(opening);
     world.updateMatrixWorld(true);
     camera.updateMatrixWorld(true);
+    model.sortTranslucentTubes(camera);
     let origins;
     if (linked && pose.progress > .9 && pose.progress < 1) {
       const particles = model.tubeGroups[SAMPLE_SLOT].getObjectByName("sample-particles");
