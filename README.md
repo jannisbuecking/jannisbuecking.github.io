@@ -11,7 +11,7 @@ the same content, geometry, scroll timing, and interactive links:
 - [Midnight](https://jannisbuecking.github.io/?style=midnight): deep navy, cyan, and understated technical styling.
 - [Archive](https://jannisbuecking.github.io/?style=archive): parchment, copper, and editorial serif headings.
 
-The ordinary URL now uses Porcelain. The original [green palette](https://jannisbuecking.github.io/?style=green) remains available. `themes.css`
+The ordinary URL now uses Archive. The original [green palette](https://jannisbuecking.github.io/?style=green) remains available. `themes.css`
 defines the browser styling and `site-theme.js` supplies the matching material,
 document, and contribution-calendar colors.
 
@@ -275,6 +275,7 @@ or leave the Clinic before its return to the monitor. A reversal acts from the
 displayed pose, including during a reading pause. A full page turn takes at least 750 ms;
 the eased paper curl lifts and settles without skipping a turn boundary. The animation follows the latest
 scroll position after each pause; reversing direction releases the current pause.
+The backward camera trip from the clipboard to the monitor lasts at least 1.8 seconds. At the monitor, remaining momentum is absorbed until a brief pause and a fresh swipe, so the live RNA sequence cannot be skipped by the same swipe.
 Direct links and reduced-motion layouts remain immediate.
 Their text comes directly from the clinical entries in `index.html`, which also
 serve as the accessible static fallback. Clinical experience is no longer repeated

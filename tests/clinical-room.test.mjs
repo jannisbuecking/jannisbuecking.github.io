@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three/three.module.js';
 import { monitorCaptureFrame } from '../clinical-snapshot.js';
-import { createClinicalRoom, clipboardPagePose, PAGE_LENGTH, BINDING_HEIGHT, BINDING_Y, READING_STOPS, PAGE_TURN_STARTS, PAGE_TURN_DURATION, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, clinicalScrollOffset, clinicalScrollProgress, clinicalProgressAtScroll, constrainClinicalScroll, createClinicalPlayback, CLINICAL_PAGE_PAUSE_MS, CLINICAL_PAGE_TURN_MS, PHONE_STOP } from '../previews/clinical-room-model.js';
+import { createClinicalRoom, clipboardPagePose, PAGE_LENGTH, BINDING_HEIGHT, BINDING_Y, READING_STOPS, PAGE_TURN_STARTS, PAGE_TURN_DURATION, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, clinicalScrollOffset, clinicalScrollProgress, clinicalProgressAtScroll, constrainClinicalScroll, createClinicalPlayback, CLINICAL_PAGE_PAUSE_MS, CLINICAL_PAGE_TURN_MS, CLINICAL_MONITOR_RETURN_MS, CLINICAL_MONITOR_PAUSE_MS, CLINICAL_MONITOR_QUIET_MS, createMonitorReturnGate, PHONE_STOP } from '../previews/clinical-room-model.js';
 
 test('large native scroll inputs can queue only the adjacent clinical record in either direction', () => {
   const stops = READING_STOPS.map(stop => stop * CLINICAL_FRACTION);
@@ -76,6 +76,35 @@ test('fast swipes cannot skip the paper lift or accelerate a whole turn past its
     }
     assert.ok(elapsed >= CLINICAL_PAGE_TURN_MS && elapsed < CLINICAL_PAGE_TURN_MS + 32);
   }
+});
+
+test('a rapid reverse swipe returns through the room and monitor at a controlled pace', () => {
+  const playback = createClinicalPlayback(), start = READING_STOPS[0] * CLINICAL_FRACTION;
+  let current = start, elapsed = 0;
+  while (current > 0 && elapsed < 4000) {
+    const next = playback.advance(current, 0, elapsed, 16).progress;
+    assert.ok(next <= current);
+    assert.ok(current - next <= start * 16 / CLINICAL_MONITOR_RETURN_MS + .00002);
+    current = next; elapsed += 16;
+  }
+  assert.equal(current, 0);
+  assert.ok(elapsed >= CLINICAL_MONITOR_RETURN_MS);
+});
+
+test('the monitor absorbs sustained reverse momentum and releases only a fresh gesture', () => {
+  const gate = createMonitorReturnGate(), maxStep = .02;
+  assert.equal(gate.constrain(-.5, 0, maxStep), -.5, 'ordinary project navigation is unchanged');
+  gate.arrive(0);
+  const interval = CLINICAL_MONITOR_QUIET_MS / 2;
+  let time = 0;
+  for (; time <= CLINICAL_MONITOR_PAUSE_MS * 3; time += interval) {
+    assert.equal(gate.constrain(-1, time, maxStep), 0, 'even after the pause, continuous momentum stays at the monitor');
+  }
+  assert.equal(gate.constrain(-1, time + CLINICAL_MONITOR_QUIET_MS, maxStep), -maxStep, 'the first fresh gesture starts on the live monitor image');
+  assert.equal(gate.constrain(-.5, time + CLINICAL_MONITOR_QUIET_MS + 16, maxStep), -.5);
+  gate.arrive(2000);
+  gate.reset();
+  assert.equal(gate.constrain(-.5, 2010, maxStep), -.5, 'direct navigation bypasses the gate');
 });
 
 test('clipboard and phone scrolling require more distance while the room entrance retains its pace', () => {

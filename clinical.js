@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import { siteTheme } from './site-theme.js?v=visual-previews';
 import './projects.js?v=green-particles';
-import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, PHONE_STOP, clinicalScrollOffset, clinicalProgressAtScroll, smooth, createClinicalPlayback, constrainClinicalScroll } from './previews/clinical-room-model.js?v=sync-scroll';
+import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, PHONE_STOP, clinicalScrollOffset, clinicalProgressAtScroll, smooth, createClinicalPlayback, constrainClinicalScroll, createMonitorReturnGate } from './previews/clinical-room-model.js?v=monitor-return';
 import { createClinicalTextures } from './previews/clinical-textures.js?v=visual-previews';
 import { captureRNAScene } from './clinical-snapshot.js?v=monitor-fit';
 import { experiences } from './previews/clinical-data.js?v=five-clinical';
@@ -31,6 +31,7 @@ let snapshotReady = false, capturePending = false, frozen = false;
 let renderedProgress = null;
 let resizeProgress = null;
 const playback = createClinicalPlayback();
+const monitorReturn = createMonitorReturnGate();
 let pauseTimer;
 let lastNativeY = scrollY;
 
@@ -78,7 +79,8 @@ function onScroll() {
   if (enabled && ready && distance && Math.abs(delta) > .5) {
     const origin = y + journey.getBoundingClientRect().top;
     const offset = (y - origin) / distance;
-    const constrained = constrainClinicalScroll(current, offset, delta / distance);
+    const bounded = constrainClinicalScroll(current, offset, delta / distance);
+    const constrained = monitorReturn.constrain(bounded, performance.now(), height * .25 / distance);
     const next = origin + constrained * distance;
     // Correct only excess momentum, keeping normal small movements native.
     if (Math.abs(next - y) > 1) setNativeScroll(next);
@@ -86,7 +88,7 @@ function onScroll() {
   request();
 }
 function reset() {
-  resetPlayback();
+  resetPlayback(); monitorReturn.reset();
   renderedProgress = null;
   enabled = false; freeze(false);
   section.classList.remove('is-enhanced', 'is-clinical-pinned'); projects.classList.remove('has-clinical-link', 'is-clinical-handoff');
@@ -162,12 +164,15 @@ function frame(time) {
   let bounds = journey.getBoundingClientRect();
   // Some browsers deliver momentum scroll asynchronously. Never discard a
   // visible pose merely because that native movement has crossed the entrance.
-  if (ready && current > .00002 && bounds.top > 1) {
+  if (ready && bounds.top > 1) {
     const offset = -bounds.top / distance;
-    const constrained = constrainClinicalScroll(current, offset, -1);
-    setNativeScroll(scrollY + bounds.top + constrained * distance);
-    bounds = journey.getBoundingClientRect();
-    if (bounds.top > 1) { request(); return; }
+    const bounded = constrainClinicalScroll(current, offset, -1);
+    const constrained = monitorReturn.constrain(bounded, time, height * .25 / distance);
+    if (Math.abs(constrained - offset) * distance > 1) {
+      setNativeScroll(scrollY + bounds.top + constrained * distance);
+      bounds = journey.getBoundingClientRect();
+      if (constrained >= 0 && bounds.top > 1) { request(); return; }
+    }
   }
   const target = progress();
   const dt = lastTime ? Math.min(200, time - lastTime) : 16; lastTime = time;
@@ -175,8 +180,11 @@ function frame(time) {
   section.classList.add('is-clinical-pinned');
   freeze(true);
   let wait = 0;
+  const previous = current;
   if (!ready) current = target;
   else if (snapshotReady) ({ progress: current, wait } = playback.advance(current, target, time, dt));
+  if (current > 0) monitorReturn.reset();
+  else if (previous > 0) monitorReturn.arrive(time);
   ready = true;
   const clinicalProgress = Math.min(1, current / CLINICAL_FRACTION);
   ensureSnapshot(); handoff(clinicalProgress, bounds.top);
@@ -209,6 +217,7 @@ function refresh() {
 }
 function routeHash() {
   if (!enabled) return;
+  monitorReturn.reset();
   const index = entries.findIndex(item => `#${item.id}` === location.hash);
   const overview = ['#clinical', '#clinical-title'].includes(location.hash);
   const contact = ['#contact', '#phone-title'].includes(location.hash);

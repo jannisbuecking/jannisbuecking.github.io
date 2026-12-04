@@ -20,6 +20,9 @@ export const CLINICAL_SCROLL_LENGTH = 1 + clipboardExtra + phoneExtra;
 
 export const CLINICAL_PAGE_PAUSE_MS = 550;
 export const CLINICAL_PAGE_TURN_MS = 750;
+export const CLINICAL_MONITOR_RETURN_MS = 1800;
+export const CLINICAL_MONITOR_PAUSE_MS = 450;
+export const CLINICAL_MONITOR_QUIET_MS = 180;
 export function createClinicalPlayback() {
   const stops = READING_STOPS.map(stop => stop * CLINICAL_FRACTION);
   const turns = PAGE_TURN_STARTS.map(start => [start * CLINICAL_FRACTION, (start + PAGE_TURN_DURATION) * CLINICAL_FRACTION]);
@@ -64,6 +67,11 @@ export function createClinicalPlayback() {
     else if (current >= CLINICAL_FRACTION && current <= PHONE_STOP) {
       const travel = phoneSpan * elapsed / 1600;
       next = current + Math.max(-travel, Math.min(travel, next - current));
+    }
+    // On the way back, give the clipboard-to-room-to-monitor camera the
+    // same deliberate pacing as the page turns, even after a large swipe.
+    if (direction < 0 && current <= pageStart) {
+      next = Math.max(next, current - pageStart * elapsed / CLINICAL_MONITOR_RETURN_MS);
     }
     if (Math.abs(destination - next) <= epsilon) {
       if (stop !== undefined) {
@@ -119,6 +127,25 @@ export function constrainClinicalScroll(current, offset, delta) {
     return Math.max(requested, clinicalScrollOffset(previous));
   }
   return requested;
+}
+
+// A reverse swipe that brought the camera back to the monitor must finish
+// before the live RNA explorer takes over. Repeated inertial scroll events
+// keep this gate closed; a fresh gesture can then leave in a small first step.
+export function createMonitorReturnGate() {
+  let arrivedAt = null, lastAttempt = -Infinity;
+  function reset() { arrivedAt = null; lastAttempt = -Infinity; }
+  function arrive(time) { arrivedAt = time; lastAttempt = -Infinity; }
+  function constrain(offset, time, maxExitStep) {
+    if (arrivedAt === null || offset >= 0) return offset;
+    const release = time - arrivedAt >= CLINICAL_MONITOR_PAUSE_MS
+      && time - lastAttempt >= CLINICAL_MONITOR_QUIET_MS;
+    lastAttempt = time;
+    if (!release) return 0;
+    reset();
+    return Math.max(offset, -maxExitStep);
+  }
+  return { arrive, constrain, reset };
 }
 
 export function clinicalProgressAtScroll(offset, distance) {
