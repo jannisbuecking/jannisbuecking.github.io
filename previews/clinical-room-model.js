@@ -21,8 +21,7 @@ export const CLINICAL_SCROLL_LENGTH = 1 + clipboardExtra + phoneExtra;
 export const CLINICAL_PAGE_PAUSE_MS = 550;
 export const CLINICAL_PAGE_TURN_MS = 750;
 export const CLINICAL_MONITOR_RETURN_MS = 1800;
-export const CLINICAL_MONITOR_PAUSE_MS = 450;
-export const CLINICAL_MONITOR_QUIET_MS = 180;
+export const CLINICAL_MONITOR_PAUSE_MS = 200;
 export function createClinicalPlayback() {
   const stops = READING_STOPS.map(stop => stop * CLINICAL_FRACTION);
   const turns = PAGE_TURN_STARTS.map(start => [start * CLINICAL_FRACTION, (start + PAGE_TURN_DURATION) * CLINICAL_FRACTION]);
@@ -129,23 +128,29 @@ export function constrainClinicalScroll(current, offset, delta) {
   return requested;
 }
 
-// A reverse swipe that brought the camera back to the monitor must finish
-// before the live RNA explorer takes over. Repeated inertial scroll events
-// keep this gate closed; a fresh gesture can then leave in a small first step.
+// Briefly settle on the monitor, then transfer the existing gesture to the
+// live RNA scene. The pause has a fixed deadline: momentum cannot extend it,
+// and a scroll during the pause is retained as one small exit step.
 export function createMonitorReturnGate() {
-  let arrivedAt = null, lastAttempt = -Infinity;
-  function reset() { arrivedAt = null; lastAttempt = -Infinity; }
-  function arrive(time) { arrivedAt = time; lastAttempt = -Infinity; }
+  let arrivedAt = null, pending = null;
+  function reset() { arrivedAt = null; pending = null; }
+  function arrive(time) { arrivedAt = time; pending = null; }
   function constrain(offset, time, maxExitStep) {
     if (arrivedAt === null || offset >= 0) return offset;
-    const release = time - arrivedAt >= CLINICAL_MONITOR_PAUSE_MS
-      && time - lastAttempt >= CLINICAL_MONITOR_QUIET_MS;
-    lastAttempt = time;
-    if (!release) return 0;
-    reset();
-    return Math.max(offset, -maxExitStep);
+    const step = Math.max(offset, -maxExitStep);
+    if (time - arrivedAt >= CLINICAL_MONITOR_PAUSE_MS) {
+      reset(); return step;
+    }
+    pending = Math.min(pending ?? 0, step);
+    return 0;
   }
-  return { arrive, constrain, reset };
+  function release(time) {
+    if (pending === null) return { offset: null, wait: 0 };
+    const wait = Math.max(0, arrivedAt + CLINICAL_MONITOR_PAUSE_MS - time);
+    if (wait > 0) return { offset: null, wait };
+    const offset = pending; reset(); return { offset, wait: 0 };
+  }
+  return { arrive, constrain, release, reset };
 }
 
 export function clinicalProgressAtScroll(offset, distance) {

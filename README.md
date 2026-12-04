@@ -275,7 +275,7 @@ or leave the Clinic before its return to the monitor. A reversal acts from the
 displayed pose, including during a reading pause. A full page turn takes at least 750 ms;
 the eased paper curl lifts and settles without skipping a turn boundary. The animation follows the latest
 scroll position after each pause; reversing direction releases the current pause.
-The backward camera trip from the clipboard to the monitor lasts at least 1.8 seconds. At the monitor, remaining momentum is absorbed until a brief pause and a fresh swipe, so the live RNA sequence cannot be skipped by the same swipe.
+The backward camera trip from the clipboard to the monitor lasts at least 1.8 seconds. The monitor settles for 200 ms, after which a bounded exit step transfers the scroll to the live RNA sequence. Input during the pause is retained, so an uninterrupted gesture can continue without a separate swipe.
 Direct links and reduced-motion layouts remain immediate.
 Their text comes directly from the clinical entries in `index.html`, which also
 serve as the accessible static fallback. Clinical experience is no longer repeated

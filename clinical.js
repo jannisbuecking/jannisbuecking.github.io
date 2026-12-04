@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import { siteTheme } from './site-theme.js?v=visual-previews';
 import './projects.js?v=green-particles';
-import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, PHONE_STOP, clinicalScrollOffset, clinicalProgressAtScroll, smooth, createClinicalPlayback, constrainClinicalScroll, createMonitorReturnGate } from './previews/clinical-room-model.js?v=monitor-return';
+import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, PHONE_STOP, clinicalScrollOffset, clinicalProgressAtScroll, smooth, createClinicalPlayback, constrainClinicalScroll, createMonitorReturnGate } from './previews/clinical-room-model.js?v=monitor-release';
 import { createClinicalTextures } from './previews/clinical-textures.js?v=visual-previews';
 import { captureRNAScene } from './clinical-snapshot.js?v=monitor-fit';
 import { experiences } from './previews/clinical-data.js?v=five-clinical';
@@ -79,6 +79,8 @@ function onScroll() {
   if (enabled && ready && distance && Math.abs(delta) > .5) {
     const origin = y + journey.getBoundingClientRect().top;
     const offset = (y - origin) / distance;
+    // Forward movement at the monitor cancels a deferred backward exit.
+    if (current === 0 && delta > .5) monitorReturn.reset();
     const bounded = constrainClinicalScroll(current, offset, delta / distance);
     const constrained = monitorReturn.constrain(bounded, performance.now(), height * .25 / distance);
     const next = origin + constrained * distance;
@@ -174,6 +176,13 @@ function frame(time) {
       if (constrained >= 0 && bounds.top > 1) { request(); return; }
     }
   }
+  // Resume a backward gesture that arrived during the short monitor pause,
+  // even when no more native scroll events are delivered.
+  const exit = monitorReturn.release(time);
+  if (exit.offset !== null && current === 0) {
+    setNativeScroll(scrollY + bounds.top + exit.offset * distance);
+    bounds = journey.getBoundingClientRect();
+  }
   const target = progress();
   const dt = lastTime ? Math.min(200, time - lastTime) : 16; lastTime = time;
   if (bounds.top > 1) { section.classList.remove('is-clinical-pinned'); resetPlayback(); renderedProgress = null; current = 0; ready = true; handoff(0, bounds.top); phone.hide(); section.dataset.progress = '0.0000'; section.dataset.phase = 'handoff'; return; }
@@ -205,7 +214,7 @@ function frame(time) {
   if (Math.abs(current - target) > .00002) {
     if (wait > 0) pauseTimer = setTimeout(request, wait);
     else request();
-  }
+  } else if (exit.wait > 0) pauseTimer = setTimeout(request, exit.wait);
 }
 function refresh() {
   const before = section.getBoundingClientRect(), reading = before.top < innerHeight && before.bottom > 0;
