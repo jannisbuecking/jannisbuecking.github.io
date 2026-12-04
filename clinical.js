@@ -1,10 +1,11 @@
 import * as THREE from './vendor/three/three.module.js';
+import { siteTheme } from './site-theme.js?v=visual-previews';
 import './projects.js?v=green-particles';
-import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, PHONE_STOP, clinicalScrollOffset, clinicalScrollProgress, smooth, createClinicalPlayback } from './previews/clinical-room-model.js?v=desk-glide';
-import { createClinicalTextures } from './previews/clinical-textures.js?v=sharp-paper';
+import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, PHONE_STOP, clinicalScrollOffset, clinicalScrollProgress, smooth, createClinicalPlayback } from './previews/clinical-room-model.js?v=visual-previews';
+import { createClinicalTextures } from './previews/clinical-textures.js?v=visual-previews';
 import { captureRNAScene } from './clinical-snapshot.js?v=monitor-fit';
 import { experiences } from './previews/clinical-data.js?v=five-clinical';
-import { createDeskPhone } from './desk-phone.js?v=desk-glide';
+import { createDeskPhone } from './desk-phone.js?v=visual-previews';
 
 const section = document.getElementById('clinical');
 const projects = document.getElementById('projects');
@@ -15,6 +16,7 @@ const container = section.querySelector('.clinical-canvas');
 const heading = section.querySelector('.clinical-heading');
 const caption = section.querySelector('.clinical-caption');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const previewTheme = siteTheme();
 const phone = createDeskPhone(document.getElementById('contact'));
 const entries = [...section.querySelectorAll('.clinical-records .experience-list > li')].map((item, index) => {
   const [role, location] = item.querySelector('.entry-role').textContent.trim().split(' · ');
@@ -46,16 +48,17 @@ function initialize() {
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
     container.append(renderer.domElement);
-    world = new THREE.Scene(); world.add(new THREE.HemisphereLight('#fffdf2', '#b8c2b7', 2.5));
-    const sun = new THREE.DirectionalLight('#fff5dd', 3.3); sun.position.set(-3, 10, 8); sun.castShadow = true;
+    const light = previewTheme.lighting ?? {};
+    world = new THREE.Scene(); world.add(new THREE.HemisphereLight(light.sky ?? '#fffdf2', light.ground ?? '#b8c2b7', 2.5));
+    const sun = new THREE.DirectionalLight(light.sun ?? '#fff5dd', 3.3); sun.position.set(-3, 10, 8); sun.castShadow = true;
     Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 10, bottom: -10, near: .1, far: 35 });
     sun.shadow.mapSize.set(1024, 1024); sun.shadow.normalBias = .035; sun.shadow.bias = -.00015; world.add(sun);
-    const fill = new THREE.DirectionalLight('#dbe8ee', 1.1); fill.position.set(7, 6, -2); world.add(fill);
+    const fill = new THREE.DirectionalLight(light.fill ?? '#dbe8ee', 1.1); fill.position.set(7, 6, -2); world.add(fill);
     camera = new THREE.PerspectiveCamera(42, 1, .05, 180);
     // A 1.5× paper source comfortably covers native mobile pixels while
     // limiting texture memory. Desktop can use the full 2× source.
-    textures = createClinicalTextures(renderer, entries, { paperScale: width <= 760 ? 1.5 : 2 });
-    room = createClinicalRoom('consultation', textures.texture, { matchEntrance: true, includePhone: true }); world.add(room.group);
+    textures = createClinicalTextures(renderer, entries, { paperScale: width <= 760 ? 1.5 : 2, palette: previewTheme.document });
+    room = createClinicalRoom('consultation', textures.texture, { matchEntrance: true, includePhone: true, palette: previewTheme.room }); world.add(room.group);
     renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); unavailable = true; refresh(); });
     return true;
   } catch {

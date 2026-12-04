@@ -1,4 +1,5 @@
 import * as THREE from './vendor/three/three.module.js';
+import { siteTheme } from './site-theme.js?v=visual-previews';
 import { phoneTransform } from './phone-geometry.js?v=desk-phone';
 import { getContributionData, contributionCalendarLayout } from './contribution-data.js?v=responsive-scroll';
 
@@ -14,7 +15,7 @@ export function createDeskPhone(host) {
     const months = document.createElement('div'); months.className = 'phone-calendar-months';
     const grid = document.createElement('div'); grid.className = 'phone-calendar-grid';
     months.style.gridTemplateColumns = grid.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
-    const colors = ['#e8eee5', '#b4d4b4', '#72ad7d', '#3d8958', '#1f623f'];
+    const colors = siteTheme().calendar ?? ['#e8eee5', '#b4d4b4', '#72ad7d', '#3d8958', '#1f623f'];
     monthLabels.forEach(({ label: text, column, span }) => {
       const label = document.createElement('span'); label.textContent = text;
       label.style.gridColumn = `${column} / span ${span}`; months.append(label);

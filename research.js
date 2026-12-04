@@ -1,7 +1,8 @@
 import * as THREE from "./vendor/three/three.module.js";
+import { siteTheme } from "./site-theme.js?v=visual-previews";
 import "./projects.js?v=green-particles";
-import { createResearchBench, isPortraitBench, researchOverviewHeight } from "./research-bench.js?v=bench-bedside";
-import { createCentrifuge, inspectionPose, molecularPose, sampleParticle, SAMPLE_PARTICLE_RADIUS, createOpeningSpin, OPENING_END, EXPERIENCE_SLOTS, SAMPLE_SLOT, SLOT_RADIUS, RESEARCH_STOPS } from "./research-model.js?v=sample-only";
+import { createResearchBench, isPortraitBench, researchOverviewHeight } from "./research-bench.js?v=visual-previews";
+import { createCentrifuge, inspectionPose, molecularPose, sampleParticle, SAMPLE_PARTICLE_RADIUS, createOpeningSpin, OPENING_END, EXPERIENCE_SLOTS, SAMPLE_SLOT, SLOT_RADIUS, RESEARCH_STOPS } from "./research-model.js?v=visual-previews";
 
 (() => {
   const section = document.getElementById("research");
@@ -53,7 +54,8 @@ import { createCentrifuge, inspectionPose, molecularPose, sampleParticle, SAMPLE
   function palette() {
     const style = getComputedStyle(document.documentElement);
     const value = name => style.getPropertyValue(name).trim();
-    return { accent: value("--accent"), paper: value("--surface"), text: value("--text"), muted: value("--muted"), metal: value("--border"), rim: value("--muted"), balance: value("--level-0"), background: value("--background") };
+    const preview = siteTheme();
+    return { accent: value("--accent"), paper: value("--surface"), text: value("--text"), muted: value("--muted"), metal: value("--border"), rim: value("--muted"), balance: value("--level-0"), background: value("--background"), titleFont: preview.document?.titleFont ?? "system-ui, sans-serif", bench: preview.bench, rotor: preview.rotor };
   }
   function textureFactory(colors) {
     return (kind, slot, index, labelScale = 1) => {
@@ -84,7 +86,7 @@ import { createCentrifuge, inspectionPose, molecularPose, sampleParticle, SAMPLE
       if (index >= 0) {
         const item = experiences[index];
         let y = wrap(item.year, 114, "600 72px system-ui, sans-serif", 80, colors.accent);
-        y = wrap(item.institution, y + 56, "650 76px system-ui, sans-serif", 90, colors.text);
+        y = wrap(item.institution, y + 56, `650 76px ${colors.titleFont}`, 90, colors.text);
         y = wrap(item.role, y + 42, "400 60px system-ui, sans-serif", 76, colors.muted);
         y = wrap(item.lab, y + 16, "500 60px system-ui, sans-serif", 76, colors.text);
         ctx.fillStyle = colors.accent;

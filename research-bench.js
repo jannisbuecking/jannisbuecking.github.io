@@ -14,9 +14,10 @@ export function createResearchBench(colors) {
     const mat = new THREE.MeshStandardMaterial({ color, roughness: .57, metalness: .03, ...options });
     materials.push(mat); return mat;
   };
-  const white = material('#edf0e9'), sage = material(colors.accent), metal = material('#9aa9a5', { metalness: .8, roughness: .24 });
-  const dark = material('#283f36', { roughness: .88 }), blue = material('#83afbc'), yellow = material('#d4be77');
-  const clear = material('#c9e1dc', { transparent: true, opacity: .45, depthWrite: false, metalness: 0 });
+  const tint = colors.bench ?? {};
+  const white = material(tint.white ?? '#edf0e9'), sage = material(colors.accent), metal = material(tint.metal ?? '#9aa9a5', { metalness: .8, roughness: .24 });
+  const dark = material(tint.dark ?? '#283f36', { roughness: .88 }), blue = material(tint.blue ?? '#83afbc'), yellow = material(tint.yellow ?? '#d4be77');
+  const clear = material(tint.clear ?? '#c9e1dc', { transparent: true, opacity: .45, depthWrite: false, metalness: 0 });
   const mount = (parent, geometry, mat, x = 0, y = 0, z = 0, name = '') => {
     const mesh = new THREE.Mesh(geometry, mat); mesh.position.set(x, y, z); mesh.name = name; parent.add(mesh); return mesh;
   };

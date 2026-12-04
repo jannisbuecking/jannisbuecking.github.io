@@ -156,6 +156,7 @@ export function createCentrifuge(colors, textureFactory = () => null) {
   const researchCap = standard({ color: colors.accent, roughness: .7, metalness: 0 });
   const researchLiquid = standard({ color: colors.accent, transparent: true, opacity: .45, metalness: 0, depthWrite: false });
   const capBevels = [];
+  const rotorTint = colors.rotor ?? {};
   const metalColor = new THREE.Color(colors.metal), capColor = new THREE.Color(colors.accent);
   const mount = (parent, geometry, material, x = 0, y = 0, z = 0, name = "") => {
     const mesh = new THREE.Mesh(geometry, material);
@@ -176,7 +177,7 @@ export function createCentrifuge(colors, textureFactory = () => null) {
   }
   const plate = mount(assembly, new THREE.ExtrudeGeometry(plateShape, { depth: .16, bevelEnabled: true, bevelThickness: .025, bevelSize: .025, bevelSegments: 2, curveSegments: 48 }), metal, 0, 1.04, 0, "perforated-rotor-plate");
   plate.rotation.x = -Math.PI / 2;
-  const mobileRim = mount(assembly, new THREE.TorusGeometry(3.64, .025, 12, 144), standard({ color: '#b4c4b9', metalness: .65, roughness: .3, transparent: true, opacity: .55 }), 0, 1.228, 0, 'mobile-rotor-rim');
+  const mobileRim = mount(assembly, new THREE.TorusGeometry(3.64, .025, 12, 144), standard({ color: rotorTint.highlight ?? '#b4c4b9', metalness: .65, roughness: .3, transparent: true, opacity: .55 }), 0, 1.228, 0, 'mobile-rotor-rim');
   mobileRim.rotation.x = -Math.PI / 2; mobileRim.visible = false;
   mount(assembly, new THREE.CylinderGeometry(.38, .38, .23, 48), edge, 0, 1.37, 0, "hub-nut");
   mount(assembly, new THREE.CylinderGeometry(.2, .2, 3.25, 32), edge, 0, -.43, 0, "spindle");
@@ -251,7 +252,7 @@ export function createCentrifuge(colors, textureFactory = () => null) {
   mount(base, new THREE.CylinderGeometry(3.92, 3.92, .07, 96), edge, 0, -2.29, 0, "base-rim");
   const contact = new THREE.Group(); contact.name = 'mobile-contact-shadow'; base.add(contact); contact.visible = false;
   for (let layer = 0; layer < 5; layer++) {
-    const shade = mount(contact, new THREE.CircleGeometry(4.01 + layer * .04, 96), new THREE.MeshBasicMaterial({ color: '#08170f', transparent: true, opacity: .028, depthWrite: false }), 0, -2.34 - layer * .001, 0);
+    const shade = mount(contact, new THREE.CircleGeometry(4.01 + layer * .04, 96), new THREE.MeshBasicMaterial({ color: rotorTint.shadow ?? '#08170f', transparent: true, opacity: .028, depthWrite: false }), 0, -2.34 - layer * .001, 0);
     shade.rotation.x = -Math.PI / 2; materials.push(shade.material);
   }
 
@@ -259,7 +260,7 @@ export function createCentrifuge(colors, textureFactory = () => null) {
     mobileRim.visible = contact.visible = enabled;
     capBevels.forEach(bevel => { bevel.visible = enabled; });
     metal.color.copy(metalColor); researchCap.color.copy(capColor);
-    if (enabled) { metal.color.lerp(new THREE.Color('#718b7c'), .14); researchCap.color.lerp(new THREE.Color('#2c7356'), .25); }
+    if (enabled) { metal.color.lerp(new THREE.Color(rotorTint.metalTint ?? '#718b7c'), .14); researchCap.color.lerp(new THREE.Color(rotorTint.capTint ?? '#2c7356'), .25); }
     researchCap.roughness = enabled ? .43 : .7;
     researchCap.metalness = enabled ? .04 : 0;
   }

@@ -2,6 +2,19 @@
 
 Website: **https://jannisbuecking.github.io/**
 
+## Visual previews
+
+The following links opt into alternative palettes and typography while using
+the same content, geometry, scroll timing, and interactive links:
+
+- [Porcelain](https://jannisbuecking.github.io/?style=porcelain): cool white, slate blue, and clean laboratory styling.
+- [Midnight](https://jannisbuecking.github.io/?style=midnight): deep navy, cyan, and understated technical styling.
+- [Archive](https://jannisbuecking.github.io/?style=archive): parchment, copper, and editorial serif headings.
+
+The ordinary URL retains the original light/dark green palette. `themes.css`
+defines the browser styling and `site-theme.js` supplies the matching material,
+document, and contribution-calendar colors.
+
 A small static website hosted on GitHub Pages, showcasing the MAGEL2 multi-omics
 atlas, MAMMOTH, and a Prader-Willi syndrome case report. It uses static HTML,
 CSS, and JavaScript, with no installation or build

@@ -1,0 +1,67 @@
+/* Three opt-in, full-site visual previews. The default page is unchanged. */
+:root[data-style="porcelain"] {
+  color-scheme: light;
+  --background: #edf3f9; --surface: #f8fbff; --text: #182f49; --muted: #4a627d;
+  --accent: #245da6; --border: #b9ccdf; --tag: #dce8f5;
+  --level-0: #dde7f1; --level-1: #b5d0ec; --level-2: #7ba8da; --level-3: #467caf; --level-4: #245da6;
+  --theme-title: system-ui, sans-serif; --theme-phone-bg: #dbe9f8; --theme-phone-glow: #b1d0ef;
+  --theme-phone-ink: #16324f; --theme-phone-muted: #48647f; --theme-phone-card: #f6faff; --theme-phone-accent: #245da6;
+  --theme-card-radius: 6px;
+}
+:root[data-style="midnight"] {
+  color-scheme: dark;
+  --background: #101827; --surface: #17253a; --text: #eff5fa; --muted: #b0c5d7;
+  --accent: #86dce9; --border: #32465e; --tag: #243850;
+  --level-0: #29394c; --level-1: #214b61; --level-2: #376c95; --level-3: #4ca9bf; --level-4: #83e6ec;
+  --theme-title: system-ui, sans-serif; --theme-phone-bg: #192a42; --theme-phone-glow: #2d486b;
+  --theme-phone-ink: #eff5fa; --theme-phone-muted: #b4c8dc; --theme-phone-card: #26384f; --theme-phone-accent: #86dce9;
+  --theme-card-radius: 14px;
+}
+:root[data-style="archive"] {
+  color-scheme: light;
+  --background: #f0e6d6; --surface: #fff4e2; --text: #38291f; --muted: #6b5141;
+  --accent: #98482e; --border: #d0b99e; --tag: #e9d9c3;
+  --level-0: #e8dbc9; --level-1: #ddbb98; --level-2: #c78b62; --level-3: #af6847; --level-4: #88432e;
+  --theme-title: Georgia, 'Times New Roman', 'DejaVu Serif', serif; --theme-phone-bg: #f0e0ca; --theme-phone-glow: #dbbb99;
+  --theme-phone-ink: #432e22; --theme-phone-muted: #705343; --theme-phone-card: #fff3e3; --theme-phone-accent: #98482e;
+  --theme-card-radius: 2px;
+}
+html[data-style] .research-intro h1,
+html[data-style] .research-heading h2,
+html[data-style] .section-heading h2,
+html[data-style] .clinical-heading h2,
+html[data-style] .project h3,
+html[data-style] .research-institution,
+html[data-style] .clinical-records h4 { font-family: var(--theme-title); }
+html[data-style] .rna-projects .project,
+html[data-style] .research-tube,
+html[data-style] .clinical-records .experience-list > li { border-radius: var(--theme-card-radius); }
+html[data-style='porcelain'] .research-intro h1 { font-weight: 550; letter-spacing: -.055em; }
+html[data-style='porcelain'] .rna-projects .project { box-shadow: 0 12px 30px -24px #234b7d55; }
+html[data-style='midnight'] .research-intro h1 { letter-spacing: -.025em; font-weight: 700; }
+html[data-style='midnight'] .research-intro p,
+html[data-style='midnight'] .project-category,
+html[data-style='midnight'] .research-scroll-cue,
+html[data-style='midnight'] .rna-caption,
+html[data-style='midnight'] .clinical-scroll { font-family: ui-monospace, monospace; }
+html[data-style='midnight'] .rna-projects .project.is-current { box-shadow: 0 0 24px -15px #86dce988; }
+html[data-style='midnight'] .clinical-scroll { color: #eff5fa; text-shadow: 0 1px 3px #142334; }
+html[data-style='archive'] .research-intro h1 { font-weight: 500; letter-spacing: -.045em; }
+html[data-style='archive'] .project h3 { font-weight: 600; letter-spacing: -.025em; }
+html[data-style='archive'] .project-category { letter-spacing: .08em; text-transform: uppercase; }
+html[data-style='archive'] .tags li { background: transparent; border: 1px solid var(--border); border-radius: 1px; }
+html[data-style] .desk-phone { background: radial-gradient(ellipse at 10% 90%, var(--theme-phone-glow), transparent 65%), var(--theme-phone-bg); color: var(--theme-phone-ink); }
+html[data-style] .phone-intro h2 { color: var(--theme-phone-ink); font-family: var(--theme-title); }
+html[data-style] .phone-intro .phone-kicker,
+html[data-style] .phone-calendar-period,
+html[data-style] .phone-calendar-months,
+html[data-style] .phone-calendar-message,
+html[data-style] .phone-activity-footer { color: var(--theme-phone-muted); }
+html[data-style] .phone-apps a,
+html[data-style] .phone-activity-heading h3,
+html[data-style] .phone-activity .phone-contribution-total { color: var(--theme-phone-ink); }
+html[data-style] .phone-activity { background: var(--theme-phone-card); border-color: var(--border); }
+html[data-style] .phone-activity-footer a { color: var(--theme-phone-accent); }
+html[data-style] .phone-live-dot,
+html[data-style] .phone-home-indicator { background: var(--theme-phone-accent); }
+html[data-style] .phone-github { background: #243345; }

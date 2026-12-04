@@ -132,7 +132,8 @@ export function createClinicalRoom(variant, textureFactory = () => null, options
     const material = new THREE.MeshStandardMaterial({ color, roughness: .68, metalness: .03, ...options });
     materials.push(material); return material;
   };
-  const c = { wall: mat('#e4e9df'), trim: mat('#b6c3b3'), white: mat('#fdfcf8'), floor: mat('#d8d9cd'), wood: mat('#b69770'), sage: mat('#789c84'), green: mat('#28694b'), dark: mat('#303f37'), metal: mat('#97a7a2', { metalness: .7, roughness: .35 }), glass: mat('#c3ddda', { transparent: true, opacity: .62, roughness: .2 }), blue: mat('#82999e') };
+  const tint = options.palette ?? {};
+  const c = { wall: mat(tint.wall ?? '#e4e9df'), trim: mat(tint.trim ?? '#b6c3b3'), white: mat(tint.white ?? '#fdfcf8'), floor: mat(tint.floor ?? '#d8d9cd'), wood: mat(tint.wood ?? '#b69770'), sage: mat(tint.sage ?? '#789c84'), green: mat(tint.green ?? '#28694b'), dark: mat(tint.dark ?? '#303f37'), metal: mat(tint.metal ?? '#97a7a2', { metalness: .7, roughness: .35 }), glass: mat(tint.glass ?? '#c3ddda', { transparent: true, opacity: .62, roughness: .2 }), blue: mat(tint.blue ?? '#82999e') };
   function mesh(parent, geometry, material, position = [0, 0, 0], name = '') {
     const item = new THREE.Mesh(geometry, material); item.position.set(...position); item.name = name;
     item.castShadow = true; item.receiveShadow = true; parent.add(item); return item;
@@ -288,9 +289,9 @@ export function createClinicalRoom(variant, textureFactory = () => null, options
       geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, PAGE_LENGTH / 2, 0), Math.hypot(.495, PAGE_LENGTH));
       const paper = mesh(hinge, geometry, textured('experience', index), [0, -PAGE_LENGTH / 2, 0], 'clinical-page-front');
       // Keep the printed text crisp while receiving the lifting sheet's shadow.
-      const shadowMaterial = new THREE.ShadowMaterial({ color: '#24382a', opacity: .22, depthWrite: false }); materials.push(shadowMaterial);
+      const shadowMaterial = new THREE.ShadowMaterial({ color: tint.shadow ?? '#24382a', opacity: .22, depthWrite: false }); materials.push(shadowMaterial);
       const shadow = mesh(hinge, geometry, shadowMaterial, [0, -.67, .0005], 'clinical-page-shadow'); shadow.castShadow = false; shadow.raycast = () => {};
-      const backMaterial = mat('#dfe3d5', { side: THREE.BackSide, roughness: 1, metalness: 0 });
+      const backMaterial = mat(tint.paperBack ?? '#dfe3d5', { side: THREE.BackSide, roughness: 1, metalness: 0 });
       const back = mesh(hinge, geometry, backMaterial, [0, -.67, 0], 'clinical-page-back');
       const perimeter = [
         ...Array.from({ length: columns + 1 }, (_, i) => i),
@@ -301,7 +302,7 @@ export function createClinicalRoom(variant, textureFactory = () => null, options
       const edgeGeometry = new THREE.BufferGeometry(); edgeGeometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(perimeter.length * 3), 3));
       edgeGeometry.attributes.position.setUsage(THREE.DynamicDrawUsage);
       edgeGeometry.boundingSphere = geometry.boundingSphere.clone();
-      const edgeMaterial = new THREE.LineBasicMaterial({ color: '#a8b09e', transparent: true, opacity: .85, depthWrite: false }); materials.push(edgeMaterial);
+      const edgeMaterial = new THREE.LineBasicMaterial({ color: tint.paperEdge ?? '#a8b09e', transparent: true, opacity: .85, depthWrite: false }); materials.push(edgeMaterial);
       const edge = new THREE.LineLoop(edgeGeometry, edgeMaterial); edge.name = 'paper-edge'; edge.position.set(0, -.67, .0008); edge.raycast = () => {}; hinge.add(edge);
       pages.push({ hinge, paper, back, geometry, edge, perimeter, turn: -1 });
       readings.push({ object: board, paper, width: 1.15, height: 1.55, index });
@@ -319,7 +320,7 @@ export function createClinicalRoom(variant, textureFactory = () => null, options
       const device = new THREE.Group(); device.name = 'desk-iphone';
       device.position.set(3.65, 1.365 + .0475 * .68, -1.45); device.scale.setScalar(.68); device.rotation.x = -Math.PI / 2; group.add(device);
       mesh(device, rounded(.76, 1.61, .065, .13), c.dark, [0, 0, 0], 'phone-body');
-      const screenMaterial = new THREE.MeshBasicMaterial({ color: '#17291f', toneMapped: false }); materials.push(screenMaterial);
+      const screenMaterial = new THREE.MeshBasicMaterial({ color: tint.screen ?? '#17291f', toneMapped: false }); materials.push(screenMaterial);
       const glass = mesh(device, new THREE.ShapeGeometry(roundShape(.70, .70 * 780 / 360, .082)), screenMaterial, [0, 0, .054], 'phone-screen');
       box(device, .015, .22, .035, c.metal, .386, .22, 0, 'phone-power-button');
       for (const y of [.23, .43]) box(device, .015, .13, .035, c.metal, -.386, y, 0, 'phone-volume-button');

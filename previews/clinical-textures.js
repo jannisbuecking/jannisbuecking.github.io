@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { experiences as defaultExperiences, molecularPaths } from './clinical-data.js?v=five-clinical';
 
-export function createClinicalTextures(renderer, experiences = defaultExperiences, { paperScale = 1 } = {}) {
+export function createClinicalTextures(renderer, experiences = defaultExperiences, { paperScale = 1, palette = {} } = {}) {
 let molecularCanvas, molecularTexture;
 function texture(kind, index) {
   const canvas = document.createElement('canvas');
@@ -11,7 +11,7 @@ function texture(kind, index) {
   canvas.width = kind === 'molecular' ? 2048 : Math.floor(1024 * scale);
   canvas.height = kind === 'molecular' ? 1400 : kind.includes('sign') ? 190 : Math.floor(1400 * scale);
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fdfcf8'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = palette.paper ?? '#fdfcf8'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = Math.min(kind === 'experience' ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
   if (kind === 'molecular') { molecularCanvas = canvas; molecularTexture = map; drawMolecule(0); return map; }
@@ -26,16 +26,16 @@ function texture(kind, index) {
     return y + lineHeight;
   }
   if (kind.includes('sign')) {
-    ctx.fillStyle = '#28694b'; ctx.fillRect(25, 30, 13, 130);
-    wrap(kind === 'lab-sign' ? 'CLINICAL LABORATORY' : 'CLINIC', 113, '600 58px system-ui', '#28694b', 70, 870);
+    ctx.fillStyle = palette.accent ?? '#28694b'; ctx.fillRect(25, 30, 13, 130);
+    wrap(kind === 'lab-sign' ? 'CLINICAL LABORATORY' : 'CLINIC', 113, '600 58px system-ui', palette.accent ?? '#28694b', 70, 870);
   } else {
     const item = experiences[index];
-    const ink = '#202923', muted = '#586359';
-    let y = wrap(item.year, 135, '650 76px system-ui', item.color, 94);
-    y = wrap(item.institution, y + 55, '650 82px system-ui', ink, 98);
+    const ink = palette.ink ?? '#202923', muted = palette.muted ?? '#586359';
+    let y = wrap(item.year, 135, '650 76px system-ui', palette.accent ?? item.color, 94);
+    y = wrap(item.institution, y + 55, `650 82px ${palette.titleFont ?? 'system-ui'}`, ink, 98);
     y = wrap(item.role, y + 65, '500 58px system-ui', muted, 78);
     y = wrap(item.location, y + 5, '400 56px system-ui', muted, 76);
-    ctx.fillStyle = '#d9ded5'; ctx.fillRect(100, y + 30, 824, 3);
+    ctx.fillStyle = palette.rule ?? '#d9ded5'; ctx.fillRect(100, y + 30, 824, 3);
     wrap(item.topic, y + 130, '400 64px system-ui', ink, 88);
     ctx.font = '600 35px system-ui'; ctx.fillStyle = muted; ctx.fillText(`CLINICAL EXPERIENCE  /  0${index + 1}`, 100, 1290);
   }
