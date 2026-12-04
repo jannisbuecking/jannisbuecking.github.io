@@ -2,7 +2,33 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three/three.module.js';
 import { monitorCaptureFrame } from '../clinical-snapshot.js';
-import { createClinicalRoom, clipboardPagePose, PAGE_LENGTH, BINDING_HEIGHT, BINDING_Y, READING_STOPS, PAGE_TURN_STARTS, PAGE_TURN_DURATION, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, clinicalScrollOffset, clinicalScrollProgress, createClinicalPlayback, CLINICAL_PAGE_PAUSE_MS, CLINICAL_PAGE_TURN_MS, PHONE_STOP } from '../previews/clinical-room-model.js';
+import { createClinicalRoom, clipboardPagePose, PAGE_LENGTH, BINDING_HEIGHT, BINDING_Y, READING_STOPS, PAGE_TURN_STARTS, PAGE_TURN_DURATION, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, clinicalScrollOffset, clinicalScrollProgress, clinicalProgressAtScroll, constrainClinicalScroll, createClinicalPlayback, CLINICAL_PAGE_PAUSE_MS, CLINICAL_PAGE_TURN_MS, PHONE_STOP } from '../previews/clinical-room-model.js';
+
+test('large native scroll inputs can queue only the adjacent clinical record in either direction', () => {
+  const stops = READING_STOPS.map(stop => stop * CLINICAL_FRACTION);
+  for (let index = 0; index < stops.length; index++) {
+    const current = stops[index];
+    assert.equal(constrainClinicalScroll(current, 1, 1), clinicalScrollOffset(stops[index + 1] ?? 1));
+    assert.equal(constrainClinicalScroll(current, -1, -1), clinicalScrollOffset(stops[index - 1] ?? 0));
+  }
+  assert.equal(constrainClinicalScroll(0, 1, 1), clinicalScrollOffset(stops[0]));
+  assert.equal(constrainClinicalScroll(1, -1, -1), clinicalScrollOffset(stops.at(-1)));
+  assert.equal(constrainClinicalScroll(0, -.5, -.5), -.5, 'the preceding section remains reachable once the Clinic has returned to its entrance');
+});
+
+test('small reverse inputs move from the visible sheet rather than cancelling invisible scroll distance', () => {
+  const stops = READING_STOPS.map(stop => stop * CLINICAL_FRACTION);
+  const current = (stops[1] + stops[2]) / 2, visible = clinicalScrollOffset(current), delta = .005;
+  assert.equal(constrainClinicalScroll(current, clinicalScrollOffset(stops[2]) - delta, -delta), visible - delta);
+  assert.equal(constrainClinicalScroll(current, clinicalScrollOffset(stops[1]) + delta, delta), visible + delta);
+  assert.equal(constrainClinicalScroll(current, visible + .001, .001), visible + .001);
+  for (const stop of stops) {
+    const distance = 9000, rounded = Math.round(clinicalScrollOffset(stop) * distance) / distance;
+    assert.equal(clinicalProgressAtScroll(rounded, distance), stop);
+  }
+  assert.equal(clinicalProgressAtScroll(.5 / 9000, 9000), 0, 'fractional scroll rounding cannot trap reverse navigation at the entrance');
+  assert.equal(clinicalProgressAtScroll(1 - .5 / 9000, 9000), 1);
+});
 
 test('fast swipes hold each fully open record before passing to the next', () => {
   const stops = READING_STOPS.map(stop => stop * CLINICAL_FRACTION);

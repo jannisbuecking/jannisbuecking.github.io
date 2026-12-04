@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import { siteTheme } from './site-theme.js?v=visual-previews';
 import './projects.js?v=green-particles';
-import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, PHONE_STOP, clinicalScrollOffset, clinicalScrollProgress, smooth, createClinicalPlayback } from './previews/clinical-room-model.js?v=visual-previews';
+import { createClinicalRoom, READING_STOPS, CLINICAL_FRACTION, CLINICAL_SCROLL_LENGTH, PHONE_STOP, clinicalScrollOffset, clinicalProgressAtScroll, smooth, createClinicalPlayback, constrainClinicalScroll } from './previews/clinical-room-model.js?v=sync-scroll';
 import { createClinicalTextures } from './previews/clinical-textures.js?v=visual-previews';
 import { captureRNAScene } from './clinical-snapshot.js?v=monitor-fit';
 import { experiences } from './previews/clinical-data.js?v=five-clinical';
@@ -32,6 +32,7 @@ let renderedProgress = null;
 let resizeProgress = null;
 const playback = createClinicalPlayback();
 let pauseTimer;
+let lastNativeY = scrollY;
 
 function resetPlayback() { clearTimeout(pauseTimer); playback.reset(); }
 
@@ -65,13 +66,30 @@ function initialize() {
     renderer?.dispose(); renderer = null; unavailable = true; return false;
   }
 }
-function progress() { return distance ? clinicalScrollProgress(clamp(-journey.getBoundingClientRect().top / distance)) : 0; }
+function progress() { return distance ? clinicalProgressAtScroll(clamp(-journey.getBoundingClientRect().top / distance), distance) : 0; }
 function request() { if (!queued) { queued = true; requestAnimationFrame(frame); } }
+function setNativeScroll(top) {
+  scrollTo({ top, behavior: 'instant' });
+  lastNativeY = scrollY;
+}
+function onScroll() {
+  const y = scrollY, delta = y - lastNativeY;
+  lastNativeY = y;
+  if (enabled && ready && distance && Math.abs(delta) > .5) {
+    const origin = y + journey.getBoundingClientRect().top;
+    const offset = (y - origin) / distance;
+    const constrained = constrainClinicalScroll(current, offset, delta / distance);
+    const next = origin + constrained * distance;
+    // Correct only excess momentum, keeping normal small movements native.
+    if (Math.abs(next - y) > 1) setNativeScroll(next);
+  }
+  request();
+}
 function reset() {
   resetPlayback();
   renderedProgress = null;
   enabled = false; freeze(false);
-  section.classList.remove('is-enhanced'); projects.classList.remove('has-clinical-link', 'is-clinical-handoff');
+  section.classList.remove('is-enhanced', 'is-clinical-pinned'); projects.classList.remove('has-clinical-link', 'is-clinical-handoff');
   journey.style.removeProperty('height'); heading.style.removeProperty('opacity'); caption.style.removeProperty('opacity');
   projects.style.removeProperty('--clinical-viewport');
   phone.reset(section.querySelector('.clinical-records'));
@@ -97,8 +115,9 @@ function layout() {
   renderer.shadowMap.needsUpdate = true;
   section.dataset.pixelRatio = String(pixelRatio);
   const background = getComputedStyle(document.documentElement).getPropertyValue('--background').trim(); renderer.setClearColor(background);
-  if (wasPinned) scrollTo({ top: scrollY + journey.getBoundingClientRect().top + clinicalScrollOffset(previous) * distance, behavior: 'instant' });
-  else if (wasAfter) scrollBy({ top: journey.getBoundingClientRect().bottom - before.bottom, behavior: 'instant' });
+  if (wasPinned) setNativeScroll(scrollY + journey.getBoundingClientRect().top + clinicalScrollOffset(previous) * distance);
+  else if (wasAfter) setNativeScroll(scrollY + journey.getBoundingClientRect().bottom - before.bottom);
+  lastNativeY = scrollY;
   request();
 }
 function scheduleLayout() {
@@ -140,9 +159,20 @@ function handoff(progress, top) {
 function frame(time) {
   queued = false; if (!enabled) return;
   clearTimeout(pauseTimer);
-  const bounds = journey.getBoundingClientRect(), target = progress();
+  let bounds = journey.getBoundingClientRect();
+  // Some browsers deliver momentum scroll asynchronously. Never discard a
+  // visible pose merely because that native movement has crossed the entrance.
+  if (ready && current > .00002 && bounds.top > 1) {
+    const offset = -bounds.top / distance;
+    const constrained = constrainClinicalScroll(current, offset, -1);
+    setNativeScroll(scrollY + bounds.top + constrained * distance);
+    bounds = journey.getBoundingClientRect();
+    if (bounds.top > 1) { request(); return; }
+  }
+  const target = progress();
   const dt = lastTime ? Math.min(200, time - lastTime) : 16; lastTime = time;
-  if (bounds.top > 1) { resetPlayback(); renderedProgress = null; current = 0; ready = true; handoff(0, bounds.top); phone.hide(); return; }
+  if (bounds.top > 1) { section.classList.remove('is-clinical-pinned'); resetPlayback(); renderedProgress = null; current = 0; ready = true; handoff(0, bounds.top); phone.hide(); section.dataset.progress = '0.0000'; section.dataset.phase = 'handoff'; return; }
+  section.classList.add('is-clinical-pinned');
   freeze(true);
   let wait = 0;
   if (!ready) current = target;
@@ -151,7 +181,7 @@ function frame(time) {
   const clinicalProgress = Math.min(1, current / CLINICAL_FRACTION);
   ensureSnapshot(); handoff(clinicalProgress, bounds.top);
   const visible = bounds.bottom > 0 && !document.hidden;
-  if (!visible) { resetPlayback(); renderedProgress = null; current = target; ready = false; phone.hide(); return; }
+  if (!visible) { section.classList.remove('is-clinical-pinned'); resetPlayback(); renderedProgress = null; current = target; ready = false; phone.hide(); return; }
   if (snapshotReady && current !== renderedProgress) {
     const pose = room.pose(current, camera.aspect); camera.position.copy(pose.position); camera.up.copy(pose.up); camera.lookAt(pose.target);
     if (room.update(current)) renderer.shadowMap.needsUpdate = true;
@@ -182,12 +212,17 @@ function routeHash() {
   const index = entries.findIndex(item => `#${item.id}` === location.hash);
   const overview = ['#clinical', '#clinical-title'].includes(location.hash);
   const contact = ['#contact', '#phone-title'].includes(location.hash);
-  if (index < 0 && !overview && !contact) return;
+  if (index < 0 && !overview && !contact) {
+    // A deliberate navigation link to another chapter bypasses the swipe cap.
+    resetPlayback(); renderedProgress = null; current = 0; ready = false;
+    section.classList.remove('is-clinical-pinned'); lastNativeY = scrollY;
+    request(); return;
+  }
   resetPlayback();
   current = contact ? PHONE_STOP : (overview ? .36 : READING_STOPS[index]) * CLINICAL_FRACTION; ready = true;
-  scrollTo({ top: scrollY + journey.getBoundingClientRect().top + clinicalScrollOffset(current) * distance, behavior: 'instant' }); request();
+  setNativeScroll(scrollY + journey.getBoundingClientRect().top + clinicalScrollOffset(current) * distance); request();
 }
-window.addEventListener('scroll', request, { passive: true });
+window.addEventListener('scroll', onScroll, { passive: true });
 window.addEventListener('resize', () => { if (enabled && ready && resizeProgress === null) resizeProgress = current; scheduleLayout(); }, { passive: true });
 window.addEventListener('hashchange', routeHash); window.addEventListener('load', () => requestAnimationFrame(routeHash), { once: true });
 motion.addEventListener('change', refresh); document.addEventListener('visibilitychange', request);

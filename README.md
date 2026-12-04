@@ -269,7 +269,10 @@ as much scroll distance as its earlier setting; the phone approach uses 50%
 more scroll distance than before. The room entrance retains its original pace.
 Deep links and resizing use the same reversible mapping.
 Each clinical record holds for 550 ms before continuing to the next page, even
-when a fast swipe crosses several records. A full page turn takes at least 750 ms;
+when a fast swipe reaches the next record. Native scrolling is bounded to the
+adjacent visible record, so surplus momentum cannot queue several unseen pages
+or leave the Clinic before its return to the monitor. A reversal acts from the
+displayed pose, including during a reading pause. A full page turn takes at least 750 ms;
 the eased paper curl lifts and settles without skipping a turn boundary. The animation follows the latest
 scroll position after each pause; reversing direction releases the current pause.
 Direct links and reduced-motion layouts remain immediate.

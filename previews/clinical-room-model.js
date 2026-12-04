@@ -97,6 +97,38 @@ export function clinicalScrollProgress(offset) {
   return afterClipboard - phoneExtra;
 }
 
+// Keep native scroll input close to the rendered scene. An inertial swipe can
+// request the adjacent reading stop, but cannot queue a distant record or leave
+// the sticky Clinic while its camera is still inside. Reverse input is measured
+// from the visible pose when the native position is ahead of the animation.
+export function constrainClinicalScroll(current, offset, delta) {
+  const visible = clinicalScrollOffset(current);
+  const epsilon = .0002;
+  if (current <= .00002 && offset <= 0) return offset;
+  let requested = offset;
+  if ((offset - visible) * delta < 0 && Math.abs(offset - visible) > .002) {
+    requested = visible + delta;
+  }
+  const stops = [0, ...READING_STOPS.map(stop => stop * CLINICAL_FRACTION), 1];
+  if (requested > visible) {
+    const next = stops.find(stop => stop > current + epsilon) ?? 1;
+    return Math.min(requested, clinicalScrollOffset(next));
+  }
+  if (requested < visible) {
+    const previous = stops.findLast(stop => stop < current - epsilon) ?? 0;
+    return Math.max(requested, clinicalScrollOffset(previous));
+  }
+  return requested;
+}
+
+export function clinicalProgressAtScroll(offset, distance) {
+  const stops = [0, ...READING_STOPS.map(stop => stop * CLINICAL_FRACTION), 1];
+  // Native scroll positions can round to a whole CSS pixel. Preserve an exact
+  // reading stop, including both scene boundaries, despite that rounding.
+  const stop = stops.find(value => Math.abs(clinicalScrollOffset(value) - offset) * distance <= 1);
+  return stop ?? clinicalScrollProgress(offset);
+}
+
 export const PAGE_LENGTH = 1.34;
 export const BINDING_HEIGHT = .19;
 export const BINDING_Y = .73;
